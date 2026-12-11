@@ -1,0 +1,54 @@
+# Dependencias
+node_modules/
+.pnp
+.pnp.js
+
+# Variables de entorno (los .env.example sí se versionan)
+.env
+.env.*
+!.env.example
+
+# Next.js (frontend)
+.next/
+out/
+next-env.d.ts
+.vercel/
+
+# Builds de TypeScript
+dist/
+build/
+*.tsbuildinfo
+
+# AWS / IaC (backend)
+.aws-sam/
+cdk.out/
+samconfig.local.toml
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# Pruebas (Playwright)
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+coverage/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Configuración local de asistentes
+.claude/settings.local.json

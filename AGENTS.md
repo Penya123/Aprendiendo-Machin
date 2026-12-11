@@ -20,36 +20,51 @@ Una persona escribe únicamente **qué quiere aprender** y recibe un curso que p
 
 ## Tecnologías del MVP y configuración inicial
 
-**Stack base:** un solo proyecto Next.js con TypeScript, desplegado en Vercel. El navegador habla con las rutas de la app. El servidor conecta Supabase, AI Gateway y el workflow. Codex y Claude son herramientas que cada persona puede usar para programar la misma app.
+**Stack base:** un monorepo TypeScript con dos aplicaciones desplegadas por separado y un paquete compartido (npm workspaces):
+
+- **`frontend/`**: Next.js desplegado en **Vercel** (Root Directory = `frontend`). Solo interfaz: no guarda secretos ni llama a los modelos.
+- **`backend/`**: API HTTP y worker de generación desplegados en **AWS**. Conecta Supabase, AI Gateway y la cola de generación.
+- **`packages/contracts/`**: esquemas Zod, tipos de la API y fixtures, importados por ambos como `@deskathon/contracts`.
+
+El navegador obtiene la sesión anónima de Supabase y llama a la API del backend (`NEXT_PUBLIC_API_URL`) enviando el token de acceso en `Authorization: Bearer <token>`. El backend valida ese token con Supabase y escribe con la clave secreta. Codex y Claude son herramientas que cada persona puede usar para programar el mismo repo.
 
 | Parte | Tecnología o paquete | Uso y responsable |
 | --- | --- | --- |
 | **Interfaz** | React con **Next.js App Router**, `typescript` y `tailwindcss` | Portada, visor de lecciones, estado de generación y pantallas del quiz. **Frontend**. |
 | **Lecciones escritas** | `react-markdown` + `remark-gfm` | Mostrar Markdown con bloques de código, tablas y enlaces. Renderizar el Markdown generado con el soporte de HTML crudo desactivado. **Frontend**. [Documentación](https://github.com/remarkjs/react-markdown) |
-| **API** | **Next.js Route Handlers**, bajo `src/app/api/` (o `app/api/` si el repo no usa `src/`) | Recibir el tema, devolver el curso y consultar lecciones por ID. **Backend**. [Documentación](https://nextjs.org/docs/app/getting-started/route-handlers) |
-| **Base de datos y acceso** | **Supabase PostgreSQL + Auth**, `@supabase/supabase-js` y `@supabase/ssr` | Guardar cursos, lecciones, fuentes, citas, preguntas, intentos, prácticas y eventos. Usar sesión anónima y políticas RLS para los datos del usuario. El esquema está en `supabase/migrations/0001_init.sql` (ver [Base de datos](#base-de-datos)). **Backend**. [Configuración SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs) |
+| **API** | **Hono** en `backend/src/http/`, servido en **AWS Lambda + API Gateway** (adaptador `hono/aws-lambda`) y con `@hono/node-server` en local | Recibir el tema, devolver el curso y consultar lecciones por ID. Validar el token de Supabase y habilitar CORS solo para el dominio de Vercel. **Backend**. [Documentación](https://hono.dev/docs/getting-started/aws-lambda) |
+| **Base de datos y acceso** | **Supabase PostgreSQL + Auth**, `@supabase/supabase-js` y `@supabase/ssr` | Guardar cursos, lecciones, fuentes, citas, preguntas, intentos, prácticas y eventos. Usar sesión anónima (creada en el navegador con `@supabase/ssr`) y políticas RLS para los datos del usuario. El backend usa `@supabase/supabase-js`. El esquema está en `supabase/migrations/0001_init.sql` (ver [Base de datos](#base-de-datos)). **Backend**. [Configuración SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs) |
 | **Modelo del producto** | **GPT‑5.4 mini** mediante **Vercel AI SDK** (`ai`) y **AI Gateway** | Usar `openai/gpt-5.4-mini` para los tres agentes, con instrucciones y entradas distintas. **Agentes**. [Modelo en AI Gateway](https://vercel.com/ai-gateway/models/openai/gpt-5.4-mini) |
-| **Validación** | `zod` + `generateText` con `Output.object({ schema })` | Definir un esquema para plan, lección, revisión y refuerzo en `src/contracts/schemas.ts`. Compartir los tipos de API entre las partes que los usan. **Backend y Agentes**. [Salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data) |
+| **Validación** | `zod` + `generateText` con `Output.object({ schema })` | Definir un esquema para plan, lección, revisión y refuerzo en `packages/contracts/src/schemas.ts`. Compartir los tipos de API entre frontend y backend con ese paquete. **Backend y Agentes**. [Salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data) |
 | **Búsqueda de fuentes** | **Parallel Search** con `gateway.tools.parallelSearch()` de `ai` | Recuperar enlaces y fragmentos reales por objetivo de aprendizaje. **Agentes**. [Documentación](https://vercel.com/ai-gateway/models/parallel/search) |
-| **Generación en segundo plano** | **Vercel Workflow**, paquete `workflow` | Usar `withWorkflow` en `next.config.ts` e iniciar el proceso con `start()` desde el servidor. Guardar el ID de la ejecución en `courses.workflow_run_id`. Priorizar el índice y la primera lección. **Backend y Agentes**. [Configuración en Next.js](https://workflow-sdk.dev/docs/getting-started/next) |
-| **Quiz y refuerzo** | TypeScript en el servidor, Zod y PostgreSQL | Calificar opciones, guardar intentos y disparar el refuerzo con los agentes. **Evaluación**. |
-| **Integración y despliegue** | **GitHub + Vercel** | Ramas por rol, repo público para la entrega y URL desplegada para probar el recorrido. **Backend y Evaluación**. |
+| **Generación en segundo plano** | **Amazon SQS** + Lambda worker (`backend/src/handlers/worker.ts`) | `POST /api/courses` encola un trabajo y responde `202`. El worker ejecuta los pasos de `backend/src/workflows/`, con un mensaje por plan, por unidad y por refuerzo para no acercarse al límite de 15 minutos de Lambda. Guardar el ID del trabajo en `courses.workflow_run_id`. Priorizar el índice y la primera lección. En local, el worker puede correr en el mismo proceso. **Backend y Agentes**. [SQS con Lambda](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html) |
+| **Quiz y refuerzo** | TypeScript en el backend, Zod y PostgreSQL | Calificar opciones, guardar intentos y disparar el refuerzo con los agentes. **Evaluación**. |
+| **Integración y despliegue** | **GitHub + Vercel (frontend) + AWS (backend)** | Ramas por rol, repo público para la entrega y URL desplegada para probar el recorrido. La infraestructura de AWS vive como código en `backend/infra/`. **Backend y Evaluación**. |
 
 ### Instalación y variables
 
-Si el proyecto Next.js ya está creado, estas son las dependencias adicionales del MVP. El ejemplo usa npm. Si el repo ya tiene otro gestor, usar el correspondiente al lockfile.
+Dependencias del MVP por workspace, instaladas desde la raíz. El ejemplo usa npm. Si el repo ya tiene otro gestor, usar el correspondiente al lockfile.
 
 ```bash
-npm install ai zod workflow @supabase/supabase-js @supabase/ssr react-markdown remark-gfm
+npm install zod -w packages/contracts
+npm install @supabase/ssr @supabase/supabase-js react-markdown remark-gfm -w frontend
+npm install ai zod hono @hono/node-server @supabase/supabase-js @aws-sdk/client-sqs -w backend
 ```
 
-Documentar estos nombres en `.env.example`. Usar valores reales en `.env.local` y en el entorno de Vercel. Los dos primeros son la configuración pública de Supabase. Las claves de administración y de IA son exclusivas del servidor. [Claves de Supabase](https://supabase.com/docs/guides/getting-started/api-keys) · [Autenticación de AI Gateway](https://ai-sdk.dev/unauthenticated-ai-gateway)
+Cada aplicación tiene su propio `.env.example` con los nombres; los valores reales van en `.env.local` (frontend) o `.env` (backend) y en el entorno de Vercel o de AWS. Ninguna clave secreta va al frontend. [Claves de Supabase](https://supabase.com/docs/guides/getting-started/api-keys) · [Autenticación de AI Gateway](https://ai-sdk.dev/unauthenticated-ai-gateway)
 
 ```dotenv
+# frontend/.env.example (Vercel): solo valores públicos
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_API_URL=              # URL de API Gateway, p. ej. https://xxxx.execute-api.us-east-1.amazonaws.com
+
+# backend/.env.example (AWS): exclusivas del servidor
+SUPABASE_URL=
 SUPABASE_SECRET_KEY=
 AI_GATEWAY_API_KEY=
+GENERATION_QUEUE_URL=             # URL de la cola SQS
+CORS_ORIGIN=                      # dominio de Vercel, p. ej. https://aprendiendo.vercel.app
 ```
 
 **Configuración de Supabase**
@@ -58,64 +73,88 @@ AI_GATEWAY_API_KEY=
 2. Aplicar `supabase/migrations/0001_init.sql` con `supabase db push` o pegándolo en el SQL Editor.
 3. Opcional: si el frontend se suscribe con `supabase.channel(...)` para ver el índice y el estado sin polling, descomentar la última línea de la migración, que agrega `courses`, `units`, `reinforcements` y `workflow_events` a la publicación de Realtime.
 
-Backend prepara la configuración compartida y comprueba que `npm run dev` arranque con el workflow. Agentes prueba una llamada estructurada y una búsqueda desde el servidor. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`src/contracts/fixtures/`) mientras se conectan los servicios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
+Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
 
 **Tecnologías para las ampliaciones:** `pdfjs-dist` para PDF con texto seleccionable, OAuth de Google con Classroom API y Forms API para el modo docente, y HTML/CSS/JavaScript con `panel.json` y el SDK de Deska para el bono. Cada ampliación se retoma cuando esté integrado el flujo base.
 
 ### Estructura del repositorio
 
-Una carpeta por rol para que cada persona trabaje en paralelo sin pisar a las demás. Si el repo no usa `src/`, quitar ese nivel y el resto queda igual.
+El frontend y el backend son aplicaciones independientes: cada una tiene su `package.json`, su `.env.example` y su despliegue. Lo único que comparten es `packages/contracts/`. Dentro de cada aplicación, una carpeta por rol para que cada persona trabaje en paralelo sin pisar a las demás.
 
 ```
 AGENTS.md
-.env.example
-next.config.ts                    # withWorkflow(...)
-supabase/
+README.md
+.gitignore
+package.json                      # npm workspaces: frontend, backend, packages/*
+supabase/                         # BACKEND
   migrations/
-    0001_init.sql                 # esquema inicial + RLS (BACKEND)
-src/
-  app/                            # FRONTEND
-    page.tsx                      # portada: campo topic + "Generar curso"
-    courses/[courseId]/
-      page.tsx                    # índice + estado de generación
-      units/[unitId]/page.tsx     # lección, ejercicio, fuentes, quiz, refuerzo
-    api/                          # BACKEND (contratos)
-      courses/route.ts            # POST { topic } → 202 { courseId }
-      courses/[courseId]/route.ts # GET curso + unidades
-      units/[unitId]/route.ts     # GET unidad completa
-      units/[unitId]/quiz-attempts/route.ts   # POST (EVALUACIÓN)
-  components/                     # FRONTEND
-    TopicForm.tsx  GenerationProgress.tsx  CourseIndex.tsx
-    LessonView.tsx                # react-markdown, sin HTML crudo
-    SourceList.tsx  QuizForm.tsx  ReinforcementCard.tsx
-  contracts/                      # COMPARTIDO, lo publica Backend primero
-    schemas.ts                    # Zod: Plan, Lesson, Review, Reinforcement, QuizAttempt
-    api.ts                        # tipos de request/response
-    fixtures/                     # plan.json, unit-ready.json, attempt-failed.json
-  agents/                         # AGENTES
-    model.ts                      # gateway + openai/gpt-5.4-mini
-    designer.ts                   # planear, redactar, reforzar
-    researcher.ts                 # parallelSearch
-    reviewer.ts
-    prompts/
-  workflows/                      # BACKEND + AGENTES
-    generate-course.ts            # planear → investigar → redactar → revisar → guardar
-    generate-reinforcement.ts
-  evaluation/                     # EVALUACIÓN
-    grade.ts                      # califica en código, detecta objetivo fallado
-    trigger-reinforcement.ts
-  db/                             # BACKEND
-    supabase/server.ts            # cliente SSR con la sesión del alumno
-    supabase/admin.ts             # cliente con SUPABASE_SECRET_KEY, solo servidor
-    supabase/client.ts            # cliente del navegador
-    repositories/                 # courses.ts, units.ts, attempts.ts, events.ts
-  lib/
-    citations.ts                  # verifica que las citas apunten a fuentes de la unidad
-e2e/                              # EVALUACIÓN, Playwright del recorrido
+    0001_init.sql                 # esquema inicial + RLS
+packages/
+  contracts/                      # COMPARTIDO, lo publica Backend primero (@deskathon/contracts)
+    package.json
+    src/
+      index.ts
+      schemas.ts                  # Zod: Plan, Lesson, Review, Reinforcement, QuizAttempt
+      api.ts                      # tipos de request/response
+      fixtures/                   # plan.json, unit-ready.json, attempt-failed.json
+frontend/                         # FRONTEND · Next.js en Vercel (Root Directory = frontend)
+  package.json
+  next.config.ts
+  .env.example
+  public/
+  src/
+    app/
+      page.tsx                    # portada: campo topic + "Generar curso"
+      courses/[courseId]/
+        page.tsx                  # índice + estado de generación
+        units/[unitId]/page.tsx   # lección, ejercicio, fuentes, quiz, refuerzo
+    components/
+      TopicForm.tsx  GenerationProgress.tsx  CourseIndex.tsx
+      LessonView.tsx              # react-markdown, sin HTML crudo
+      SourceList.tsx  QuizForm.tsx  ReinforcementCard.tsx
+    lib/
+      api-client.ts               # fetch a NEXT_PUBLIC_API_URL con el token de la sesión
+      supabase/client.ts          # cliente del navegador: sesión anónima (y Realtime opcional)
+backend/                          # BACKEND · API + worker en AWS
+  package.json
+  tsconfig.json
+  .env.example
+  infra/                          # IaC de AWS (SAM o CDK): API Gateway, Lambdas, cola SQS
+  src/
+    handlers/
+      api.ts                      # Lambda de la API (hono/aws-lambda)
+      worker.ts                   # Lambda consumidora de SQS: ejecuta los workflows
+    local.ts                      # servidor local (@hono/node-server) + worker en proceso
+    http/
+      app.ts                      # instancia Hono, CORS, manejo de errores
+      middleware/auth.ts          # valida Authorization: Bearer con Supabase → userId
+      routes/
+        courses.ts                # POST /api/courses → 202 { courseId } · GET /api/courses/:courseId
+        units.ts                  # GET /api/units/:unitId
+        quiz-attempts.ts          # POST /api/units/:unitId/quiz-attempts (EVALUACIÓN)
+    agents/                       # AGENTES
+      model.ts                    # gateway + openai/gpt-5.4-mini
+      designer.ts                 # planear, redactar, reforzar
+      researcher.ts               # parallelSearch
+      reviewer.ts
+      prompts/
+    workflows/                    # BACKEND + AGENTES
+      generate-course.ts          # planear → investigar → redactar → revisar → guardar
+      generate-reinforcement.ts
+      queue.ts                    # encolar trabajos en SQS
+    evaluation/                   # EVALUACIÓN
+      grade.ts                    # califica en código, detecta objetivo fallado
+      trigger-reinforcement.ts
+    db/
+      supabase/admin.ts           # cliente con SUPABASE_SECRET_KEY
+      repositories/               # courses.ts, units.ts, attempts.ts, events.ts
+    lib/
+      citations.ts                # verifica que las citas apunten a fuentes de la unidad
+e2e/                              # EVALUACIÓN, Playwright del recorrido (contra las URLs desplegadas o locales)
 deska-panel/                      # bono, después: panel.json + HTML/JS
 ```
 
-La pieza clave es `src/contracts/`. Backend la sube en los primeros 30 minutos con los fixtures, y Frontend y Evaluación arrancan contra esos ejemplos sin esperar a los agentes. Solo `src/db/supabase/admin.ts` lee `SUPABASE_SECRET_KEY`, y nunca se importa desde un componente de cliente.
+La pieza clave es `packages/contracts/`. Backend la sube en los primeros 30 minutos con los fixtures, y Frontend y Evaluación arrancan contra esos ejemplos sin esperar a los agentes. `SUPABASE_SECRET_KEY` y `AI_GATEWAY_API_KEY` solo existen en el backend; el frontend no tiene ninguna clave secreta y nunca importa código de `backend/`.
 
 ### Agentes del producto
 
@@ -131,7 +170,7 @@ Las respuestas correctas del quiz se guardan en el servidor, en `question_answer
 
 ### Base de datos
 
-El esquema inicial está en `supabase/migrations/0001_init.sql`. Los cambios posteriores van en migraciones nuevas (`0002_...sql`), no editando la primera, y se reflejan en `src/contracts/`.
+El esquema inicial está en `supabase/migrations/0001_init.sql`. Los cambios posteriores van en migraciones nuevas (`0002_...sql`), no editando la primera, y se reflejan en `packages/contracts/`.
 
 **Modelo de acceso**
 
@@ -156,7 +195,7 @@ El esquema inicial está en `supabase/migrations/0001_init.sql`. Los cambios pos
 
 ### Contratos para trabajar en paralelo
 
-El responsable de backend publica los tipos compartidos al arrancar en `src/contracts/` (`schemas.ts`, `api.ts` y `fixtures/`). Las rutas de esta tabla son el contrato inicial. Si cambia una, actualizar juntos el tipo, el consumidor y el ejemplo de respuesta.
+El responsable de backend publica los tipos compartidos al arrancar en `packages/contracts/src/` (`schemas.ts`, `api.ts` y `fixtures/`). Todas las rutas las sirve el backend en AWS bajo `NEXT_PUBLIC_API_URL` y exigen `Authorization: Bearer <token de Supabase>`. Las rutas de esta tabla son el contrato inicial. Si cambia una, actualizar juntos el tipo, el consumidor y el ejemplo de respuesta.
 
 | Ruta | Contrato mínimo | Responsable |
 | --- | --- | --- |
@@ -170,7 +209,7 @@ El responsable de backend publica los tipos compartidos al arrancar en `src/cont
 - Unidades y prácticas de refuerzo: `queued`, `generating`, `ready`, `needs_review` y `failed`.
 - Cursos: `queued`, `generating`, `ready`, `partial` (alguna unidad quedó en `needs_review` o `failed`) y `failed`.
 
-Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `src/contracts/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
+Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
 
 ## Reparto para cuatro personas
 
@@ -178,14 +217,14 @@ Los roles se asignan a personas. Cada persona puede usar su propio asistente de 
 
 | Rol | Arranca con | Entrega verificable |
 | --- | --- | --- |
-| **1. Backend, datos e integración — José Ángel (sugerido)** | Crear el proyecto compartido, publicar `src/contracts/` con los fixtures, activar Anonymous sign-ins y aplicar la migración en Supabase, y definir cómo se arranca el workflow. | Sesión anónima, esquema de datos, API de cursos y lecciones, persistencia y despliegue en Vercel. Integra los cambios al flujo completo. Carpetas: `src/app/api/`, `src/db/`, `src/contracts/`, `supabase/`. |
-| **2. Agentes e investigación** | Probar una llamada estructurada y una búsqueda real de una lección sobre punteros. Compartir la forma del plan y de la lección con Backend y Frontend. | Funciones de Diseñador, Investigador y Revisor conectadas. Genera una lección con evidencia real, maneja una revisión fallida y comparte las funciones para crear y revisar el refuerzo. Carpetas: `src/agents/`, `src/workflows/` (con Backend). |
-| **3. Frontend y experiencia de estudio** | Montar la portada de un campo y el visor con los fixtures de `src/contracts/`. | Entrada por tema, progreso de generación, índice, lecciones, fuentes, formulario del quiz y pantalla de refuerzo. Conecta con la API y comprueba que el recorrido se entienda también en móvil. Carpetas: `src/app/` (páginas), `src/components/`. |
-| **4. Evaluación, pruebas y entrega** | Definir con Backend el formato del intento y del resultado. Implementar la calificación y el disparador de la práctica con la interfaz que entregue Agentes. | Quiz que guarda el intento y muestra refuerzo tras un error. Ejecuta la prueba de punta a punta, prepara el guion de dos minutos y coordina la grabación. Si el flujo queda listo, toma el panel de Deska. Carpetas: `src/evaluation/`, `quiz-attempts/route.ts`, `e2e/`, `deska-panel/`. |
+| **1. Backend, datos e integración — José Ángel (sugerido)** | Crear el monorepo, publicar `packages/contracts/` con los fixtures, activar Anonymous sign-ins y aplicar la migración en Supabase, y definir cómo se arranca el workflow. | Sesión anónima, esquema de datos, API de cursos y lecciones, persistencia, despliegue del backend en AWS y del frontend en Vercel. Integra los cambios al flujo completo. Carpetas: `backend/src/http/`, `backend/src/handlers/`, `backend/src/db/`, `backend/infra/`, `packages/contracts/`, `supabase/`. |
+| **2. Agentes e investigación** | Probar una llamada estructurada y una búsqueda real de una lección sobre punteros. Compartir la forma del plan y de la lección con Backend y Frontend. | Funciones de Diseñador, Investigador y Revisor conectadas. Genera una lección con evidencia real, maneja una revisión fallida y comparte las funciones para crear y revisar el refuerzo. Carpetas: `backend/src/agents/`, `backend/src/workflows/` (con Backend). |
+| **3. Frontend y experiencia de estudio** | Montar la portada de un campo y el visor con los fixtures de `packages/contracts/`. | Entrada por tema, progreso de generación, índice, lecciones, fuentes, formulario del quiz y pantalla de refuerzo. Conecta con la API y comprueba que el recorrido se entienda también en móvil. Carpetas: `frontend/` (`src/app/`, `src/components/`, `src/lib/`). |
+| **4. Evaluación, pruebas y entrega** | Definir con Backend el formato del intento y del resultado. Implementar la calificación y el disparador de la práctica con la interfaz que entregue Agentes. | Quiz que guarda el intento y muestra refuerzo tras un error. Ejecuta la prueba de punta a punta, prepara el guion de dos minutos y coordina la grabación. Si el flujo queda listo, toma el panel de Deska. Carpetas: `backend/src/evaluation/`, `backend/src/http/routes/quiz-attempts.ts`, `e2e/`, `deska-panel/`. |
 
 ### Orden de integración
 
-1. **Primeros 20–30 minutos.** Asignar una persona a cada rol, compartir el repo, aplicar la migración y publicar `src/contracts/` con rutas, tipos y un fixture por respuesta. Cada persona puede empezar su parte con este archivo y una rama propia.
+1. **Primeros 20–30 minutos.** Asignar una persona a cada rol, compartir el repo, aplicar la migración y publicar `packages/contracts/` con rutas, tipos y un fixture por respuesta. Cada persona puede empezar su parte con este archivo y una rama propia.
 2. **Primer recorrido integrado.** Una entrada real crea un curso, el workflow genera una lección con fuente y el navegador la abre. Conectar esto en cuanto cada capa tenga lo mínimo.
 3. **Entrega base.** Terminar las tres lecciones, calificar el quiz y generar el refuerzo. Probar un segundo tema, recargar el curso y comprobar cómo se ve cuando una generación falla.
 4. **Primera grabación.** Mostrar un tema escrito desde una sesión nueva, el curso terminado, una fuente y una práctica que aparece tras el error. La actividad del agente debe corresponder a acciones reales registradas en `workflow_events`. Después de grabar esta versión, dedicar el margen al panel y al pulido.
@@ -195,10 +234,10 @@ Los roles se asignan a personas. Cada persona puede usar su propio asistente de 
 Copiar este mensaje y completar los corchetes.
 
 ```text
-Lee AGENTS.md en la raíz del repositorio. Mi rol es [rol] y mi tarea actual es [entregable verificable]. Revisa el estado de la rama, la implementación existente, los contratos en src/contracts/ y el esquema en supabase/migrations/ antes de editar. Reutiliza los tipos y funciones que ya estén integrados. Trabaja dentro de las carpetas de mi rol. Si dependes de otra parte, identifica el campo o endpoint exacto y avanza con el fixture acordado. Trabaja sobre el flujo de la demo. Al terminar deja el cambio listo para integrar y resume qué funciona, cómo lo probaste y qué dependencia queda pendiente.
+Lee AGENTS.md en la raíz del repositorio. Mi rol es [rol] y mi tarea actual es [entregable verificable]. Revisa el estado de la rama, la implementación existente, los contratos en packages/contracts/ y el esquema en supabase/migrations/ antes de editar. Reutiliza los tipos y funciones que ya estén integrados. Trabaja dentro de las carpetas de mi rol. Si dependes de otra parte, identifica el campo o endpoint exacto y avanza con el fixture acordado. Trabaja sobre el flujo de la demo. Al terminar deja el cambio listo para integrar y resume qué funciona, cómo lo probaste y qué dependencia queda pendiente.
 ```
 
-Para retomar desde otro chat, deja en el PR o en el hilo del equipo **rama y último commit, cambio terminado, comandos o recorrido de prueba y próximo paso**. Los cambios de alcance y contrato se reflejan en este archivo, en `src/contracts/` y, si tocan datos, en una migración nueva.
+Para retomar desde otro chat, deja en el PR o en el hilo del equipo **rama y último commit, cambio terminado, comandos o recorrido de prueba y próximo paso**. Los cambios de alcance y contrato se reflejan en este archivo, en `packages/contracts/` y, si tocan datos, en una migración nueva.
 
 ## Rúbrica y entrega
 
