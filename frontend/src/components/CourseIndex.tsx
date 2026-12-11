@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { UnitSummary } from "@/lib/contracts";
+import { toRoman } from "@/lib/roman";
 import { ArrowRightIcon } from "./Icons";
 import { StatusBadge } from "./StatusBadge";
 
@@ -13,17 +14,27 @@ export function CourseIndex({ courseId, units }: { courseId: string; units: Unit
         const open = canOpenUnit(unit);
         const body = (
           <>
-            <span className="inline-grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-surface-muted font-serif text-lg font-semibold text-brand">
-              {unit.position}
+            <span aria-hidden="true" className="gotica min-w-16 shrink-0 pt-1 text-center text-[2.75rem] whitespace-nowrap text-brand">
+              {toRoman(unit.position)}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-serif text-lg font-semibold text-ink group-hover:text-brand">{unit.title}</span>
+              <span className="rotulo block">
+                <span className="visually-hidden">Lección {unit.position}. </span>
+                <span aria-hidden="true">Lección {toRoman(unit.position)}</span>
+              </span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="font-serif text-[1.45rem] leading-tight tracking-[-0.015em] text-ink group-hover:text-brand">
+                  {unit.title}
+                </span>
                 <StatusBadge status={unit.status} />
               </span>
-              {unit.objective && <span className="mt-1 block text-sm text-ink-muted">{unit.objective}</span>}
+              {unit.objective && (
+                <span className="mt-2 block font-serif text-[1.02rem] leading-snug text-ink-muted">{unit.objective}</span>
+              )}
             </span>
-            {open && <ArrowRightIcon className="mt-3 shrink-0 text-ink-muted group-hover:text-brand" />}
+            {open && (
+              <ArrowRightIcon className="mt-8 shrink-0 text-ink-muted transition-[translate] group-hover:translate-x-1 group-hover:text-brand" />
+            )}
           </>
         );
 
@@ -32,12 +43,12 @@ export function CourseIndex({ courseId, units }: { courseId: string; units: Unit
             {open ? (
               <Link
                 href={`/courses/${courseId}/units/${unit.id}`}
-                className="group flex items-start gap-4 rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
+                className="hoja group flex items-start gap-4 p-5"
               >
                 {body}
               </Link>
             ) : (
-              <div className="flex items-start gap-4 rounded-xl border border-dashed border-line bg-surface/60 p-4">
+              <div className="flex items-start gap-4 border border-dashed border-line-strong bg-surface/50 p-5">
                 {body}
               </div>
             )}

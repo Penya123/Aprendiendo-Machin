@@ -77,7 +77,7 @@ AGENTS=mock                       # mock o real (real usa AI Gateway y tiene cos
 
 Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. El frontend ya trae un **modo demo**: si `NEXT_PUBLIC_API_URL` está vacío, usa una API simulada en el navegador (`frontend/src/lib/mock-api.ts`) que imita el contrato completo, incluido el refuerzo tras un error. Al definir la variable pasa a llamar al backend real sin otros cambios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
 
-**Navegadores soportados:** versiones actuales de Chrome, Edge, Brave, Opera, Firefox y Safari. Por defecto se usan funciones *Baseline Widely available*; una función más nueva solo entra con fallback o como mejora progresiva. El frontend sigue las guías de **Modern Web Guidance** (plugin de Claude `modern-web-guidance`): HTML nativo (`<progress>`, `<details>`, `fieldset`/`radio`), `color-scheme` + `light-dark()` para seguir el modo claro/oscuro del sistema (con un interruptor en el encabezado que fija `data-color-scheme` en `<html>` y lo guarda en `localStorage`), `:user-invalid` para errores de formulario y container queries. Quien toque HTML/CSS/JS del navegador (incluido `deska-panel/`) debe consultarlas antes de escribir código.
+**Navegadores soportados:** versiones actuales de Chrome, Edge, Brave, Opera, Firefox y Safari. Por defecto se usan funciones *Baseline Widely available*; una función más nueva solo entra con fallback o como mejora progresiva. El frontend sigue las guías de **Modern Web Guidance** (plugin de Claude `modern-web-guidance`): HTML nativo (`<progress>`, `<details>`, `fieldset`/`radio`), `color-scheme` + `light-dark()` para los temas (claro por defecto; el interruptor del encabezado activa el oscuro con `data-color-scheme="dark"` en `<html>` y lo guarda en `localStorage`), `:user-invalid` para errores de formulario y container queries. Quien toque HTML/CSS/JS del navegador (incluido `deska-panel/`) debe consultarlas antes de escribir código.
 
 **Tecnologías para las ampliaciones:** `pdfjs-dist` para PDF con texto seleccionable, OAuth de Google con Classroom API y Forms API para el modo docente, y HTML/CSS/JavaScript con `panel.json` y el SDK de Deska para el bono. Cada ampliación se retoma cuando esté integrado el flujo base.
 
@@ -109,7 +109,7 @@ frontend/                         # FRONTEND · Next.js en Vercel (Root Director
   public/
   src/
     app/
-      globals.css                 # tokens de diseño (light-dark, data-color-scheme), progreso, spinner, prosa de lecciones
+      globals.css                 # tokens y clases del estilo editorial (rotulo, titular, hoja, btn…), tema, progreso, prosa
       page.tsx                    # portada: campo topic + "Generar curso"
       courses/[courseId]/
         page.tsx                  # índice + estado de generación
@@ -270,7 +270,7 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 | --- | --- |
 | Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
-| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Modo claro/oscuro: sigue al sistema y tiene un interruptor en el encabezado. |
+| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo editorial inspirado en el Deskathon (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
 | `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
 | `backend/` · agentes reales | Planear, investigar, redactar y revisar están conectados al workflow. `AGENTS=real` usa el planificador real; `mock` conserva el simulado. El refuerzo y su revisión están exportados y disponibles en `agents.reforzar`; Evaluación conecta su ruta y guardado. |
@@ -282,6 +282,13 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 - **Frontend:** ya depende de `@deskathon/contracts` (con `transpilePackages` en `next.config.ts`). Para conectarlo a la API local, definir `NEXT_PUBLIC_API_URL` y las variables públicas de Supabase en `frontend/.env.local`.
 - **Evaluación:** con `attemptRequestFixture` y `answerKeyFixture`, la calificación debe producir los `score` y `results` de `attemptFailedFixture`.
 - **Agentes:** usar `planSchema`, `lessonSchema`, `reviewSchema` y `reinforcementSchema` como salidas estructuradas. No agregarles campos opcionales: usar `null`.
+
+**Estilo visual** (frontend; reutilizarlo también en `deska-panel/` para que el bono se vea igual)
+
+- Estilo editorial de «gabinete de estudio», con la esencia de la página del Deskathon sin copiarla: papel con grano, tinta casi negra, óxido (`--brand`) para enlaces y acciones, ocre (`--accent`) para rótulos y refuerzo, esquinas rectas y numeración romana.
+- Fuentes con `next/font`: **Newsreader** (lectura y titulares), **Host Grotesk** (interfaz y botones), **Geist Mono** (rótulos y código) y **Jacquard 24** solo para capitulares y números romanos.
+- Tokens en `frontend/src/app/globals.css` con `light-dark()`. Clases de componente en `@layer components`: `.rotulo`, `.rombo`, `.titular`, `.gotica`, `.hoja`, `.btn` + `.btn-tinta`/`.btn-line`, `.chip`, `.regla`, `.cinta` y `.capitular`. Usar `bg-tinta`/`text-tinta-ink` para superficies de tinta sólida. No volver a `rounded-xl` ni a colores sueltos: el radio global ya está casi en cero.
+- **Tema claro por defecto.** El oscuro solo se activa con el interruptor (`frontend/src/lib/color-scheme.ts`); no se sigue la preferencia del sistema.
 
 **Decisiones que afectan a todos**
 

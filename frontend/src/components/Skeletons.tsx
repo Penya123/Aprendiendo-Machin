@@ -1,7 +1,7 @@
 import { Spinner } from "./Spinner";
 
 function Bar({ className = "" }: { className?: string }) {
-  return <div className={`rounded-md bg-surface-muted ${className}`} />;
+  return <div className={`bg-ink/[0.06] ${className}`} />;
 }
 
 /** Marcadores que reservan el espacio del contenido para evitar saltos de diseño. */

@@ -1,30 +1,40 @@
 import Link from "next/link";
 import { SITE_NAME, isDemoMode } from "@/lib/config";
-import { BookIcon } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-line bg-surface/80">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-md font-serif text-xl font-semibold tracking-tight text-ink"
-        >
-          <span className="inline-grid size-8 place-items-center rounded-md border border-transparent bg-brand text-brand-ink">
-            <BookIcon />
-          </span>
-          {SITE_NAME}
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
+    <header>
+      {/* Cinta superior: qué hace la app, en rótulo mono con separadores ◆ */}
+      <div className="cinta">
+        <p className="rotulo mx-auto flex max-w-6xl flex-wrap items-center gap-y-1 px-4 py-2 text-current sm:px-6">
+          <span>Investiga</span>
+          <span className="rombo" aria-hidden="true" />
+          <span>Redacta</span>
+          <span className="rombo" aria-hidden="true" />
+          <span>Revisa</span>
+          <span className="rombo" aria-hidden="true" />
+          <span>Refuerza</span>
           {isDemoMode && (
-            <p className="inline-flex items-center gap-2 rounded-full border border-line bg-accent-soft px-3 py-1 text-xs text-ink">
-              <span className="font-semibold">Modo demo</span>
-              <span className="text-ink-muted">datos de ejemplo locales</span>
-            </p>
+            <span className="ms-auto">
+              Modo demo <span className="opacity-60">· datos de ejemplo locales</span>
+            </span>
           )}
-          <ThemeToggle />
-        </div>
+        </p>
+      </div>
+
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <Link href="/" className="group inline-flex items-baseline gap-2.5 text-ink">
+          <span aria-hidden="true" className="gotica text-[2.4rem] text-brand">
+            A
+          </span>
+          <span className="font-sans text-xl font-bold tracking-[-0.03em] group-hover:text-brand">{SITE_NAME}</span>
+          <span className="rotulo hidden sm:inline">cursos con fuentes</span>
+        </Link>
+        <ThemeToggle />
+      </div>
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <hr className="regla" />
       </div>
     </header>
   );

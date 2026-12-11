@@ -18,15 +18,15 @@ export function ReinforcementCard({
   const failed = reinforcement.status === "failed";
 
   return (
-    <article className="overflow-hidden rounded-xl border border-accent bg-surface">
-      <header className="flex flex-wrap items-start gap-3 border-b border-line bg-accent-soft px-5 py-4">
+    <article className="hoja overflow-hidden border-accent/60 shadow-lift">
+      <header className="flex flex-wrap items-start gap-3 border-b border-accent/40 bg-accent-soft px-5 py-5">
         <TargetIcon className="mt-1 shrink-0 text-accent" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wide text-accent uppercase">Práctica de refuerzo</p>
-          <h3 className="mt-0.5 font-serif text-lg font-semibold text-ink">
+          <p className="rotulo text-accent">Práctica de refuerzo</p>
+          <h3 className="titular mt-2 text-[1.7rem] text-ink">
             {reinforcement.title ?? `Refuerzo: ${reinforcement.objective}`}
           </h3>
-          <p className="mt-1 text-sm text-ink-muted">Objetivo a reforzar: {reinforcement.objective}</p>
+          <p className="mt-2 font-serif text-ink-muted">Objetivo a reforzar: {reinforcement.objective}</p>
         </div>
       </header>
 
@@ -41,14 +41,14 @@ export function ReinforcementCard({
         </p>
 
         {failed && (
-          <p className="flex items-start gap-2 rounded-lg bg-danger-soft p-3 text-sm text-danger">
+          <p className="flex items-start gap-2 border-s-2 border-danger bg-danger-soft p-3 text-sm text-danger">
             <AlertIcon className="mt-0.5 shrink-0" />
             No se pudo preparar esta práctica. Vuelve a responder el quiz para intentarlo otra vez.
           </p>
         )}
 
         {reinforcement.status === "needs_review" && (
-          <p className="mb-4 flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning">
+          <p className="mb-4 flex items-start gap-2 border-s-2 border-warning bg-warning-soft p-3 text-sm text-warning">
             <AlertIcon className="mt-0.5 shrink-0" />
             Esta práctica no superó por completo la revisión automática. Úsala con criterio.
           </p>
@@ -60,7 +60,7 @@ export function ReinforcementCard({
 
         {!generating && reinforcement.exercise && (
           <div className="mt-5">
-            <h4 className="mb-3 font-serif text-base font-semibold">Ejercicio de práctica</h4>
+            <h4 className="rotulo mb-3 text-ink">Ejercicio de práctica</h4>
             <ExerciseCard exercise={reinforcement.exercise} sourceRefs={sourceRefs} />
           </div>
         )}

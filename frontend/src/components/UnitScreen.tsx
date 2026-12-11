@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, use } from "react";
 import { api } from "@/lib/api-client";
 import type { CourseResponse, CreateQuizAttemptResponse, UnitResponse } from "@/lib/contracts";
+import { toRoman } from "@/lib/roman";
 import { isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
 import { CitationList } from "./CitationList";
@@ -61,7 +62,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
 
   return (
     <>
-      <nav aria-label="Ruta de navegación" className="text-sm text-ink-muted">
+      <nav aria-label="Ruta de navegación" className="rotulo">
         <ol className="flex flex-wrap items-center gap-1">
           <li>
             <Link href="/" className="hover:text-brand hover:underline">
@@ -79,16 +80,25 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
         </ol>
       </nav>
 
-      <header className="mt-4 max-w-3xl">
-        <p className="text-sm font-medium tracking-wide text-accent uppercase">
-          Lección {unit.position}
-          {total ? ` de ${total}` : ""}
-        </p>
-        <h1 className="mt-2 font-serif text-[clamp(1.85rem,1.3rem+2vw,2.75rem)] leading-tight font-semibold">
-          {unit.title}
-        </h1>
-        <p className="mt-4 rounded-lg border-s-4 border-brand bg-brand-soft px-4 py-3 text-ink">
-          <span className="font-semibold">Objetivo de aprendizaje: </span>
+      <header className="mt-8 grid max-w-4xl grid-cols-[auto_minmax(0,1fr)] gap-x-6">
+        <span aria-hidden="true" className="gotica row-span-2 hidden text-[clamp(4.5rem,3rem+5vw,7.5rem)] text-brand sm:block">
+          {toRoman(unit.position)}
+        </span>
+        <div className="col-span-2 sm:col-span-1">
+          <p className="rotulo text-accent">
+            <span className="visually-hidden">
+              Lección {unit.position}
+              {total ? ` de ${total}` : ""}
+            </span>
+            <span aria-hidden="true">
+              Lección {toRoman(unit.position)}
+              {total ? ` de ${toRoman(total)}` : ""}
+            </span>
+          </p>
+          <h1 className="titular mt-3 text-[clamp(2.1rem,1.4rem+2.6vw,3.5rem)]">{unit.title}</h1>
+        </div>
+        <p className="col-span-2 mt-6 border-s-2 border-brand bg-surface/70 px-4 py-3 font-serif text-[1.1rem] leading-snug text-ink sm:col-span-1 sm:col-start-2">
+          <span className="rotulo me-2 text-brand">Objetivo</span>
           {unit.objective}
         </p>
       </header>
@@ -96,9 +106,9 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
       {!readable ? (
         <UnitPending unit={unit} courseId={courseId} />
       ) : (
-        <div className="mt-8 @container">
+        <div className="mt-12 @container">
           {unit.status === "needs_review" && (
-            <p className="mb-6 flex max-w-3xl items-start gap-2 rounded-lg bg-warning-soft p-4 text-sm text-warning">
+            <p className="mb-8 flex max-w-3xl items-start gap-2 border-s-2 border-warning bg-warning-soft p-4 text-sm text-warning">
               <AlertIcon className="mt-0.5 shrink-0" />
               Algunas afirmaciones de esta lección no quedaron respaldadas tras la revisión automática. Contrasta con
               las fuentes antes de confiar en ellas.
@@ -106,10 +116,12 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
           )}
 
           <div className="grid gap-10 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="min-w-0 space-y-12">
+            <div className="min-w-0 space-y-16">
               {unit.lessonMarkdown && (
                 <Section id="leccion" title="Lección">
-                  <Markdown sourceRefs={sourceRefs}>{unit.lessonMarkdown}</Markdown>
+                  <Markdown sourceRefs={sourceRefs} className="capitular">
+                    {unit.lessonMarkdown}
+                  </Markdown>
                 </Section>
               )}
 
@@ -162,15 +174,15 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                 </Section>
               )}
 
-              <nav aria-label="Lecciones" className="flex flex-wrap justify-between gap-3 border-t border-line pt-6">
+              <nav aria-label="Lecciones" className="flex flex-wrap justify-between gap-3 border-t border-line-strong pt-8">
                 {prev && canOpenUnit(prev) ? (
                   <Link
                     href={`/courses/${courseId}/units/${prev.id}`}
-                    className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-ink hover:border-brand hover:text-brand"
+                    className="hoja group inline-flex items-center gap-3 px-4 py-3 text-ink"
                   >
-                    <ArrowLeftIcon />
+                    <ArrowLeftIcon className="transition-[translate] group-hover:-translate-x-1" />
                     <span>
-                      <span className="block text-xs text-ink-muted">Anterior</span>
+                      <span className="rotulo block">Anterior</span>
                       {prev.title}
                     </span>
                   </Link>
@@ -181,10 +193,10 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                   (canOpenUnit(next) ? (
                     <Link
                       href={`/courses/${courseId}/units/${next.id}`}
-                      className="ms-auto inline-flex items-center gap-2 rounded-lg border border-transparent bg-brand px-4 py-2 text-end text-brand-ink hover:bg-brand-hover"
+                      className="btn btn-tinta ms-auto py-3 text-end"
                     >
                       <span>
-                        <span className="block text-xs opacity-85">Siguiente</span>
+                        <span className="rotulo block text-current opacity-75">Siguiente</span>
                         {next.title}
                       </span>
                       <ArrowRightIcon />
@@ -199,10 +211,12 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
             </div>
 
             <aside aria-labelledby="fuentes-heading" className="@5xl:sticky @5xl:top-6 @5xl:self-start">
-              <h2 id="fuentes-heading" className="font-serif text-lg font-semibold">
+              <p className="rotulo">Investigador</p>
+              <h2 id="fuentes-heading" className="titular mt-2 text-[1.8rem]">
                 Fuentes
               </h2>
-              <p className="mt-1 mb-3 text-sm text-ink-muted">Encontradas por el Investigador para esta lección.</p>
+              <hr className="regla mt-3" />
+              <p className="mt-3 mb-4 font-serif text-ink-muted">Encontradas por el Investigador para esta lección.</p>
               <SourceList sources={unit.sources} />
             </aside>
           </div>
@@ -225,11 +239,12 @@ function Section({
 }) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6">
-      <h2 id={`${id}-heading`} className="font-serif text-2xl font-semibold">
+      <h2 id={`${id}-heading`} className="titular text-[clamp(1.8rem,1.5rem+1vw,2.3rem)]">
         {title}
       </h2>
-      {description && <p className="mt-1 text-ink-muted">{description}</p>}
-      <div className="mt-4">{children}</div>
+      <hr className="regla mt-3" />
+      {description && <p className="mt-3 font-serif text-[1.05rem] text-ink-muted">{description}</p>}
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -237,7 +252,7 @@ function Section({
 function UnitPending({ unit, courseId }: { unit: UnitResponse; courseId: string }) {
   if (unit.status === "failed") {
     return (
-      <div role="alert" className="mt-8 max-w-3xl rounded-xl bg-danger-soft p-5 text-danger">
+      <div role="alert" className="mt-10 max-w-3xl border-s-2 border-danger bg-danger-soft p-5 text-danger">
         <p className="flex items-center gap-2 font-semibold">
           <AlertIcon />
           No se pudo generar esta lección.
@@ -249,8 +264,8 @@ function UnitPending({ unit, courseId }: { unit: UnitResponse; courseId: string 
     );
   }
   return (
-    <div className="mt-8 max-w-3xl rounded-xl border border-line bg-surface p-6">
-      <p role="status" className="flex items-center gap-3 text-ink">
+    <div className="hoja mt-10 max-w-3xl p-6">
+      <p role="status" className="flex items-center gap-3 font-serif text-lg text-ink">
         <Spinner label="Generando lección" />
         {unit.status === "queued"
           ? "Esta lección está en cola. Se abrirá sola en cuanto esté lista."
