@@ -10,6 +10,7 @@ import { usePolledResource } from "@/lib/use-polled-resource";
 import { CitationList } from "./CitationList";
 import { canOpenUnit } from "./CourseIndex";
 import { ErrorState } from "./ErrorState";
+import { ReconnectNotice } from "./ReconnectNotice";
 import { ExerciseCard } from "./ExerciseCard";
 import { AlertIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -73,6 +74,8 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
     <>
       {/* Barra roja de lectura, ligada al scroll (ver .lectura-progreso) */}
       <div aria-hidden="true" className="lectura-progreso" />
+
+      <ReconnectNotice error={error} />
 
       <nav aria-label="Ruta de navegación" className="meta">
         <Link href={`/courses/${courseId}`} transitionTypes={["nav-back"]} className="inline-flex min-h-11 max-w-full items-center gap-1 hover:text-sello">

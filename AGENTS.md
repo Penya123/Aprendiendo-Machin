@@ -264,23 +264,24 @@ Resultado terminado **30**, trabajo real de los agentes **25**, facilidad para e
 
 ## Estado actual y decisiones
 
-Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00, hora de Mazatlán.** Actualizar esta sección al integrar cada parte.
+Actualizado el viernes 11 de diciembre de 2026. **Entrega: sábado 12 a las 11:00, hora de Mazatlán.** Actualizar esta sección al integrar cada parte.
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
+| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. `npm run typecheck` pasa en los tres workspaces y `npm test` pasa 63 pruebas (57 del backend, 6 de contratos). |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
-| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo «fichero de biblioteca» (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. |
-| `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
-| `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
-| `backend/` · agentes reales | Planear, investigar, redactar y revisar están conectados al workflow. `AGENTS=real` usa el planificador real; `mock` conserva el simulado. El refuerzo y su revisión están exportados y disponibles en `agents.reforzar`; Evaluación conecta su ruta y guardado. |
-| AWS y despliegue automático de Vercel | Pendiente. El frontend está publicado en https://aprendiendo-frontend-pied.vercel.app en modo demo. |
-| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo «fichero de biblioteca» (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. |
+| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo «fichero de biblioteca» (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. El sondeo sigue tras un fallo pasajero de red o del servidor (ver «Decisiones»). |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, calificar el quiz, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
-| `backend/` · quiz y refuerzo | Escritos: `POST /api/units/:unitId/quiz-attempts` califica en código, guarda el intento y encola una práctica por objetivo fallado. Probado con la base de datos simulada. |
-| `backend/` · agentes reales | Planear, investigar, redactar, revisar y reforzar están conectados al workflow. `AGENTS=real` usa los agentes reales; `mock`, los simulados. |
-| Despliegue | **Vercel:** conectado al repo; despliega `main` y las ramas. El sitio https://aprendiendo-frontend-pied.vercel.app sigue en modo demo: falta definir `NEXT_PUBLIC_API_URL` y confirmar el dominio final. **AWS:** hay una EC2 con el código. Faltan el arranque en producción, HTTPS y las variables. |
-| Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
+| `backend/` · quiz y refuerzo | Escritos: `POST /api/units/:unitId/quiz-attempts` califica en código, guarda el intento y encola una práctica por objetivo fallado. `GET /api/units/:unitId` devuelve `latestResult` y `reinforcements`. Probado con la base de datos simulada. |
+| `backend/` · agentes reales | Planear, investigar, redactar, revisar y reforzar están conectados al workflow. `AGENTS=real` usa los agentes reales; `mock`, los simulados. Cada agente se probó por separado con llamadas reales; **falta el recorrido completo con agentes reales en el sitio desplegado.** |
+| Despliegue del backend | **Cambio de plan: EC2 en lugar de Lambda + SQS.** La API corre con `@hono/node-server` (`src/local.ts`) y la cola en memoria, sin el límite de 15 minutos de Lambda; `backend/src/handlers/`, `backend/infra/` (salvo nginx) y `GENERATION_QUEUE_URL` quedan sin uso. Nginx hace de proxy de `https://aprendiendo-machin.duckdns.org` a `127.0.0.1:8787`, con HTTPS de certbot; su configuración está en la rama `fix/backend` (`backend/infra/nginx/aprendiendo-machin.conf`), aún sin integrar en `main`. **Pendiente:** al 11 de diciembre `/health` responde 502 porque la API no está arrancada. Falta arrancarla como servicio (systemd o pm2) y completar `backend/.env` con Supabase, `AGENTS=real`, `AI_GATEWAY_API_KEY` y `CORS_ORIGIN` (que incluya el dominio de Vercel). |
+| Despliegue del frontend | **Vercel:** conectado al repo; despliega `main` y las ramas. https://aprendiendo-frontend-pied.vercel.app sigue en modo demo y sirve un build anterior al rediseño. Falta definir `NEXT_PUBLIC_API_URL=https://aprendiendo-machin.duckdns.org`, `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, y volver a desplegar `main`. |
+| Supabase | Por confirmar en el proyecto real: migraciones `0001` y `0002` aplicadas y **Anonymous sign-ins** activado. |
+| Entregables | Pendientes: `README.md` (hoy solo tiene el título), guion y video de hasta 2 minutos, y la descripción. El repo ya es público. |
+| Pruebas e2e y bono | `e2e/` y `deska-panel/` siguen vacíos; se retoman después de grabar. |
+| Ampliaciones | Nivel y duración configurables, carga de temarios y Classroom: se retoman después de grabar el recorrido principal. |
+
+Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el plan inicial; para el despliegue vale la fila «Despliegue del backend».
 
 **Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos. En `frontend/`, `typecheck` ejecuta `next typegen && tsc --noEmit` para validar también los tipos de rutas.
 
@@ -316,6 +317,7 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 - Si la lección está en `needs_review`, su práctica también queda en `needs_review` aunque el Revisor la apruebe, porque se revisa contra esa lección.
 - Si la cola falla al pedir la práctica, el alumno recibe su calificación y la práctica aparece en `failed`.
 - Los errores técnicos se quedan en la consola del servidor; el alumno ve un mensaje corto.
+- **Sondeo tolerante a fallos** (`frontend/src/lib/use-polled-resource.ts`): si una consulta falla sin conexión, con 408, 429 o 5xx (p. ej. un 502 de nginx mientras la API reinicia), el frontend conserva lo que ya mostraba, avisa con «Se perdió la conexión con el servidor» (`ReconnectNotice`) y reintenta con espera creciente de 4 s a 15 s. Un 401 o 404 no se reintenta. Al volver a responder, el aviso desaparece solo.
 
 **Probar el backend en local**
 
@@ -330,7 +332,8 @@ La cola local vive en memoria. Al reiniciar, la API retoma los cursos y las prá
 
 - **Agentes:** `planearCurso({ topic, level, lessonCount })` ya usa `planSchema` y se conecta a `createRealAgents().planear`. Si la cantidad difiere, lanza `CoursePlanError` (`expected`, `actual`) y el workflow puede reintentar. `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo` reutilizan los contratos compartidos; la firma y ejemplos están en `backend/src/agents/README.md`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
 - **Evaluación:** la ruta del quiz ya existe (`backend/src/http/routes/quiz-attempts.ts`, con `backend/src/evaluation/`). Sigue probar el recorrido real con «Punteros en C» y un segundo tema, y preparar el guion y la grabación.
-- **Frontend:** en `use-polled-resource.ts`, seguir sondeando tras un fallo de red o un 5xx; hoy una sola consulta fallida congela la pantalla. Hecho: `typecheck` ya es `next typegen && tsc --noEmit` y las marcas `[S1]` de ejercicios, quiz y refuerzo se enlazan o se ocultan.
+- **Backend:** integrar `fix/backend` en `main`, arrancar la API en la EC2 como servicio con sus variables y comprobar `https://aprendiendo-machin.duckdns.org/health`. Después, configurar las variables de Vercel y redesplegar.
+- **Frontend:** conectar el sitio de Vercel con la API en cuanto `/health` responda y recorrer la demo en móvil. Hecho: el sondeo sobrevive a fallos pasajeros, `typecheck` es `next typegen && tsc --noEmit` y las marcas `[S1]` se enlazan o se ocultan.
 
 ## Contexto actualizado de Agentes e investigación
 
