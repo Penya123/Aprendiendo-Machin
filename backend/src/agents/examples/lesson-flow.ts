@@ -14,6 +14,24 @@ export interface ExampleResult {
   status: "generating" | "ready" | "needs_review";
 }
 
+/** Añadir evidencia no debe borrar fuentes ni cambiar refs citadas por un borrador. */
+export function mergeResearch(previous: LessonResearch, additional: LessonResearch): LessonResearch {
+  const sources = structuredClone(previous.sources);
+  for (const source of additional.sources) {
+    const existing = sources.find((candidate) => candidate.url === source.url);
+    if (existing) {
+      existing.excerpts = [...new Set([...existing.excerpts, ...source.excerpts])];
+      if (existing.query !== source.query) {
+        existing.query = JSON.stringify({ searchQueries: [existing.query, source.query] });
+      }
+      existing.retrievedAt = source.retrievedAt;
+    } else {
+      sources.push({ ...source, excerpts: [...source.excerpts], ref: `S${sources.length + 1}` });
+    }
+  }
+  return { sources, searchIds: [...new Set([...previous.searchIds, ...additional.searchIds])] };
+}
+
 /** Ejemplo local: una sola ronda automática, visible y sin publicar borradores rechazados. */
 export async function runLessonExample(
   input: LessonInput,
@@ -67,11 +85,9 @@ export async function runLessonExample(
     previousReview = result.review;
     if (result.review.needsMoreEvidence) {
       progress("Investigador: buscando la evidencia que pidió el Revisor.");
-      research = await investigarLeccion({ ...input, missingEvidence: result.review.missingEvidence }, options);
+      const additional = await investigarLeccion({ ...input, missingEvidence: result.review.missingEvidence }, options);
+      research = mergeResearch(research, additional);
       result.research = research;
-      result.lesson = null;
-      result.review = null;
-      previousLesson = undefined; // Las refs del borrador anterior pertenecen a otra investigación.
       await checkpoint(result);
     }
   }

@@ -38,8 +38,9 @@ válidos o con error falla explícitamente.
 `retrievedAt`. Backend debe guardar esos IDs en `sources` bajo la unidad que está
 generando; `query` conserva la entrada exacta de la búsqueda como JSON y
 `research.searchIds` permite identificar las búsquedas. Las refs (`S1`, etc.) son
-locales a esa investigación. Conservar fuentes y refs al reintentar la redacción;
-si se vuelve a investigar, usar el nuevo conjunto completo al redactar y revisar.
+locales a la unidad. Conservar fuentes y refs al reintentar la redacción. Si falta
+evidencia, incorporar los resultados nuevos sin eliminar las fuentes anteriores:
+deduplicar URLs, combinar fragmentos y asignar refs nuevas a las URLs nuevas.
 
 Las pruebas usan el proveedor simulado oficial de AI SDK para comprobar extracción,
 validación y errores sin acceso a red. Esos datos simulados no son fuentes reales.
@@ -83,8 +84,9 @@ apruebe. Una revisión contradictoria se convierte en rechazo.
 
 Backend debe guardar `review` en `units.review_notes`. Solo publicar el contenido
 cuando `approved=true`. Si `needsMoreEvidence=true`, volver a
-`investigarLeccion({ ...input, missingEvidence: review.missingEvidence })` y
-redactar con esas nuevas fuentes. Si basta corregir el contenido, volver a
+`investigarLeccion({ ...input, missingEvidence: review.missingEvidence })`,
+combinar los resultados conservando las refs previas y redactar con toda la
+evidencia. El ejemplo incluye `mergeResearch` como referencia. Si basta corregir el contenido, volver a
 `redactarLeccion({ ...input, sources, previousLesson: lesson, review })`.
 Después de una ronda automática, dejar `needs_review` si sigue sin aprobación.
 Los agentes no escriben en Supabase ni encolan trabajos; Backend conserva sus

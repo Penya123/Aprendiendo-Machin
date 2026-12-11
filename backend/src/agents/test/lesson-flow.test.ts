@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Review } from "@deskathon/contracts";
-import { runLessonExample, type ExampleResult } from "../examples/lesson-flow";
+import { mergeResearch, runLessonExample, type ExampleResult } from "../examples/lesson-flow";
 import { draftOutput, sources, supportedLesson } from "./fixtures";
 import { jsonModel, lessonInput, mockModel, modelSequence } from "./helpers";
 
@@ -55,9 +55,26 @@ test("vuelve a investigar si el Revisor pide evidencia y redacta con las fuentes
     researchModel("search-2"), jsonModel(draftOutput(supportedLesson)), jsonModel(approval));
   const result = await runLessonExample(lessonInput, { model });
   assert.equal(result.status, "ready");
-  assert.deepEqual(result.research.searchIds, ["search-2"]);
+  assert.deepEqual(result.research.searchIds, ["search-1", "search-2"]);
   assert.ok(JSON.stringify(model.doGenerateCalls[3]!.prompt).includes(rejection.missingEvidence!));
   const draftPrompt = JSON.stringify(model.doGenerateCalls[4]!.prompt);
   assert.ok(draftPrompt.includes(result.research.sources[0]!.url));
   assert.equal(draftPrompt.includes(result.research.sources[0]!.id), false);
+  assert.ok(draftPrompt.includes(supportedLesson.lessonMarkdown));
+});
+
+test("la evidencia adicional conserva IDs y refs y deduplica URLs sin perder fragmentos", () => {
+  const previous = { sources, searchIds: ["first"] };
+  const additional = { searchIds: ["second"], sources: [
+    { ...sources[0]!, id: "30000000-0000-4000-8000-000000000003", ref: "S1", url: "https://example.org/second" },
+    { ...sources[0]!, id: "20000000-0000-4000-8000-000000000002", ref: "S2", excerpts: ["Additional evidence."], query: "new query" },
+  ] };
+  const result = mergeResearch(previous, additional);
+  assert.equal(result.sources.length, 2);
+  assert.equal(result.sources[0]!.id, sources[0]!.id);
+  assert.equal(result.sources[0]!.ref, "S1");
+  assert.deepEqual(result.sources[0]!.excerpts, [...sources[0]!.excerpts, "Additional evidence."]);
+  assert.equal(result.sources[1]!.ref, "S2");
+  assert.deepEqual(result.searchIds, ["first", "second"]);
+  assert.equal(sources[0]!.excerpts.includes("Additional evidence."), false);
 });
