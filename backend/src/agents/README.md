@@ -44,6 +44,23 @@ si se vuelve a investigar, usar el nuevo conjunto completo al redactar y revisar
 Las pruebas usan el proveedor simulado oficial de AI SDK para comprobar extracción,
 validación y errores sin acceso a red. Esos datos simulados no son fuentes reales.
 
+## Redacción
+
+```ts
+import { redactarLeccion } from "./agents/index";
+const lesson = await redactarLeccion({ ...input, sources: research.sources });
+```
+
+Devuelve `Lesson` con `lessonSchema` mediante `generateText` y `Output.object`.
+Incluye ejemplo, ejercicio y quiz con respuestas; **nunca enviar este objeto
+directamente al navegador**. Backend separa las respuestas en `question_answers`
+y construye la respuesta pública con `getUnitResponseSchema`.
+
+Se comprueban refs, marcadores y procedencia literal de los fragmentos. Una cita
+inválida lanza `LessonEvidenceError` con `corrections`. Esto verifica procedencia,
+no la relación semántica entre afirmación y evidencia: esa tarea es del Revisor.
+Para corregir un borrador, pasar `previousLesson` y `review` junto a las fuentes.
+
 APIs verificadas contra AI SDK 7.1.4 y su código instalado:
 [Parallel Search](https://vercel.com/ai-gateway/models/parallel/search),
 [salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data).
