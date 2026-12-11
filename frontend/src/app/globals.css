@@ -469,6 +469,171 @@ progress.loading-spinner:indeterminate {
   }
 }
 
+/*
+ * Portada con el estilo editorial del Deskathon: papel con grano, tinta casi negra, óxido y
+ * ocre, esquinas rectas, rótulos en mono y números romanos góticos. Solo aplica dentro de
+ * .estilo-deskathon (app/page.tsx); el resto de la app usa el «cuaderno de estudio».
+ * Remapea los tokens y las fuentes, así las utilidades de Tailwind toman estos valores.
+ */
+.estilo-deskathon {
+  --paper: light-dark(#e9e6db, #0f0f0e);
+  --surface: light-dark(#f8f6ef, #171715);
+  --surface-muted: light-dark(#f0ede3, #1e1d1b);
+  --ink: light-dark(#171a1c, #ebe7dc);
+  --ink-muted: light-dark(#53575a, #a8a397);
+  --line: light-dark(#d3cec1, #2d2c29);
+  --line-strong: light-dark(#8f897c, #5a574f);
+  --tinta: light-dark(#171a1c, #ebe7dc);
+  --tinta-ink: light-dark(#f2eee3, #121211);
+  --brand: light-dark(#9c2a1c, #f0895f);
+  --brand-hover: light-dark(#771f14, #f6a582);
+  --brand-ink: light-dark(#f8f6ef, #121211);
+  --brand-soft: light-dark(#9c2a1c14, #f0895f1f);
+  --danger: light-dark(#a8201a, #f58b84);
+  --danger-soft: light-dark(#b423181a, #f871711f);
+  --lift: 0 0 0 1px light-dark(#171a1c24, #ebe7dc2e), 0 2px 4px light-dark(#171a1c0f, #0000004d),
+    0 30px 54px -30px light-dark(#171a1c80, #000000b3);
+
+  /* Fuentes: grotesca, serif de lectura y mono en lugar de Atkinson y Literata */
+  --font-atkinson: var(--font-host-grotesk);
+  --font-literata: var(--font-newsreader);
+  --font-atkinson-mono: var(--font-geist-mono);
+
+  color: var(--ink);
+  font-family: var(--font-host-grotesk), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  accent-color: var(--brand);
+
+  & ::selection {
+    background: var(--brand-soft);
+  }
+  & :focus-visible {
+    outline-color: var(--brand);
+  }
+  & .shadow-lift {
+    box-shadow: var(--lift);
+  }
+
+  /* Rótulo: etiqueta pequeña en mono, mayúsculas y espaciada */
+  & .rotulo {
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  /* Separador ◆ entre piezas de un rótulo */
+  & .rombo::before {
+    content: "◆";
+    display: inline-block;
+    margin-inline: 0.6em;
+    font-size: 0.7em;
+    vertical-align: 0.12em;
+    color: var(--brand);
+  }
+  /* Titular: serif de exhibición, interlineado cerrado y tracking negativo */
+  & .titular {
+    font-family: var(--font-newsreader), Georgia, serif;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    font-optical-sizing: auto;
+  }
+  /* Número romano gótico */
+  & .gotica {
+    font-family: var(--font-jacquard), serif;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 0.8;
+  }
+  /* Tarjeta de papel con sombra larga al pasar el cursor */
+  & .hoja {
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  & a.hoja {
+    transition:
+      box-shadow 0.2s,
+      border-color 0.2s;
+  }
+  & a.hoja:hover {
+    border-color: transparent;
+    box-shadow: var(--lift);
+  }
+  /* Botón recto de tinta; la flecha avanza al pasar el cursor */
+  & .btn {
+    min-block-size: 3rem;
+    padding: 0 1.35rem;
+    border-radius: 0;
+    gap: 0.6rem;
+    font-family: var(--font-host-grotesk), Helvetica, Arial, sans-serif;
+    letter-spacing: -0.02em;
+
+    & > svg:last-child:not(:first-child) {
+      transition: translate 0.2s;
+    }
+    &:hover > svg:last-child:not(:first-child) {
+      translate: 4px;
+    }
+  }
+  & .btn-tinta {
+    background: var(--tinta);
+    color: var(--tinta-ink);
+    border-color: var(--tinta);
+
+    &:hover:not(:disabled) {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--brand-ink);
+    }
+  }
+  /* Sugerencia: filo de tinta que se rellena al pasar el cursor */
+  & .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: 2rem;
+    padding: 0 0.7rem;
+    border: 1px solid color-mix(in oklab, var(--ink) 75%, transparent);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: -0.01em;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+
+    &:hover {
+      background: var(--tinta);
+      color: var(--tinta-ink);
+    }
+  }
+  /* Regla doble de imprenta */
+  & .regla {
+    border: 0;
+    border-block-start: 1px solid var(--line-strong);
+    box-shadow: 0 3px 0 -2px var(--line);
+    block-size: 4px;
+  }
+}
+
+/*
+ * Papel con grano detrás de la portada. Va en un ::before fijo (no en body:has()) porque Next
+ * conserva la portada oculta en el DOM al navegar; oculta, su ::before tampoco se pinta.
+ */
+.estilo-deskathon::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .1 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E") var(--paper);
+}
+:root[data-color-scheme="dark"] .estilo-deskathon::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .93 0 0 0 0 .88 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E") var(--paper);
+}
+
 /* Contenido de lecciones (Markdown generado) */
 .prose-lesson {
   font-family: var(--font-serif);

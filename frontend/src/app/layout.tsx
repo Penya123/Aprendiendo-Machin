@@ -1,5 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next, Literata } from "next/font/google";
+import {
+  Atkinson_Hyperlegible_Mono,
+  Atkinson_Hyperlegible_Next,
+  Geist_Mono,
+  Host_Grotesk,
+  Jacquard_24,
+  Literata,
+  Newsreader,
+} from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { colorSchemeInitScript } from "@/lib/color-scheme";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/config";
@@ -22,6 +30,18 @@ const literata = Literata({
   style: ["normal", "italic"],
 });
 
+// Fuentes de la portada, que conserva el estilo editorial del Deskathon (.estilo-deskathon).
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+  display: "swap",
+  axes: ["opsz"],
+  style: ["normal", "italic"],
+});
+const hostGrotesk = Host_Grotesk({ variable: "--font-host-grotesk", subsets: ["latin"], display: "swap" });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap" });
+const jacquard = Jacquard_24({ variable: "--font-jacquard", subsets: ["latin"], weight: "400", display: "swap" });
+
 export const metadata: Metadata = {
   title: { default: `${SITE_NAME}: ${SITE_TAGLINE}`, template: `%s · ${SITE_NAME}` },
   description:
@@ -39,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // suppressHydrationWarning: el script de <head> puede añadir data-color-scheme antes de hidratar.
     <html
       lang="es"
-      className={`${atkinson.variable} ${atkinsonMono.variable} ${literata.variable}`}
+      className={`${atkinson.variable} ${atkinsonMono.variable} ${literata.variable} ${newsreader.variable} ${hostGrotesk.variable} ${geistMono.variable} ${jacquard.variable}`}
       suppressHydrationWarning
     >
       <head>

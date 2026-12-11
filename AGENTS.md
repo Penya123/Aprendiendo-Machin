@@ -295,6 +295,7 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 - Tokens en `frontend/src/app/globals.css` con `light-dark()`. Clases de componente en `@layer components`: `.heading`, `.meta`, `.panel`, `.btn` + `.btn-primary`/`.btn-quiet`/`.btn-sm`, `.link` y `.marca` (+ `.marca-anim`, el único movimiento automático: el trazo del objetivo al cargar). Radios por jerarquía: 6px controles, 10px paneles.
 - Sin rótulos en mayúsculas, sin números romanos ni separadores ◆/·. Las lecciones se numeran con cifras porque son una secuencia. Textos en minúscula de oración y con verbos claros («Generar curso», «Ver la solución»).
 - Los objetivos se muestran como «Al terminar podrás …» si empiezan con un verbo en infinitivo; conviene que el Diseñador los escriba así.
+- **Excepción: la portada** (`app/page.tsx`, `TopicForm`, `RecentCourses`) conserva el estilo editorial del Deskathon: papel con grano, óxido y ocre, Newsreader, Host Grotesk, Geist Mono, Jacquard 24 y números romanos. Vive solo dentro de `.estilo-deskathon` en `globals.css`, que remapea los tokens y las fuentes; sus clases (`.rotulo`, `.titular`, `.gotica`, `.hoja`, `.btn-tinta`, `.chip`, `.regla`, `.rombo`) no se usan fuera de la portada. El fondo va en un `::before` fijo y no en `body:has()`, porque Next conserva la portada oculta en el DOM al navegar.
 - **Tema claro por defecto.** El oscuro solo se activa con el interruptor (`frontend/src/lib/color-scheme.ts`); no se sigue la preferencia del sistema.
 
 **Decisiones que afectan a todos**
