@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-/** Mensajes de la cola. Un mensaje por plan y uno por unidad. */
+/** Mensajes de la cola. Un mensaje por plan, uno por unidad y uno por práctica de refuerzo. */
 export const jobSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("plan"), courseId: z.uuid() }),
   z.object({ type: z.literal("unit"), unitId: z.uuid() }),
+  z.object({ type: z.literal("reinforcement"), reinforcementId: z.uuid() }),
 ]);
 export type Job = z.infer<typeof jobSchema>;
 

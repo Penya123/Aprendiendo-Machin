@@ -179,8 +179,9 @@ ocultos. Devuelve también la práctica rechazada y las correcciones para gestio
 - El coordinador de Evaluación aplica el límite de una ronda y decide el guardado
   de `needs_review`. Los fallos técnicos lanzan un error para que el workflow los maneje.
 
-La ruta del quiz, la calificación, el guardado de intentos, la reutilización de filas
-y el encolado del refuerzo siguen siendo responsabilidad de Evaluación. La fábrica
+La ruta del quiz califica, guarda los intentos y encola el refuerzo
+(`backend/src/evaluation/`); `workflows/generate-reinforcement.ts` llama a estas
+funciones y aplica la ronda de corrección con `corregirRefuerzo`. La fábrica
 `createMockAgents().reforzar` devuelve una práctica marcada como simulada, sin red.
 Todas las funciones aceptan `AgentOptions` para pruebas y `abortSignal`; cada llamada
 tiene el límite común de 120 s y un reintento de transporte. El worker debe pasar su

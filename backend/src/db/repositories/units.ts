@@ -11,6 +11,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ResearchedSource } from "../../agents";
 import { unwrap } from "../supabase/admin";
+import { createReinforcementRepository } from "./reinforcements";
 
 export interface WorkflowUnit {
   id: string;
@@ -34,6 +35,8 @@ const PENDING = ["queued", "generating"];
 export const isReadable = (status: UnitStatus) => status === "ready" || status === "needs_review";
 
 export function createUnitRepository(db: SupabaseClient) {
+  const reinforcementRepository = createReinforcementRepository(db);
+
   async function latestResult(unitId: string, userId: string): Promise<QuizResult | null> {
     const attempts = unwrap(
       await db
@@ -74,28 +77,6 @@ export function createUnitRepository(db: SupabaseClient) {
     };
   }
 
-  async function listReinforcements(unitId: string, userId: string) {
-    const rows = unwrap(
-      await db
-        .from("reinforcements")
-        .select("id, objective, status, title, content_markdown, exercise")
-        .eq("unit_id", unitId)
-        .eq("user_id", userId)
-        .order("created_at"),
-    );
-    return (rows ?? []).map((row) => {
-      const readable = isReadable(row.status);
-      return {
-        id: row.id,
-        objective: row.objective,
-        status: row.status,
-        title: readable ? row.title : null,
-        contentMarkdown: readable ? row.content_markdown : null,
-        exercise: readable ? row.exercise : null,
-      };
-    });
-  }
-
   return {
     /** null si no existe o pertenece a otro usuario. Nunca incluye respuestas sin contestar. */
     async getForUser(unitId: string, userId: string): Promise<GetUnitResponse | null> {
@@ -119,7 +100,7 @@ export function createUnitRepository(db: SupabaseClient) {
 
       const readable = isReadable(row.status);
       const [result, reinforcements] = readable
-        ? await Promise.all([latestResult(unitId, userId), listReinforcements(unitId, userId)])
+        ? await Promise.all([latestResult(unitId, userId), reinforcementRepository.listForUser(unitId, userId)])
         : [null, []];
 
       return getUnitResponseSchema.parse({
