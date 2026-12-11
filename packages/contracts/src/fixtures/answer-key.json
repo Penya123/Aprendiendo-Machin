@@ -1,0 +1,20 @@
+[
+  {
+    "questionId": "00000005-0000-4000-8000-000000000001",
+    "objective": "Identificar qué guarda un puntero",
+    "correctOptionId": "00000006-0000-4000-8000-000000000002",
+    "explanation": "Un puntero guarda una dirección de memoria, no una copia del valor."
+  },
+  {
+    "questionId": "00000005-0000-4000-8000-000000000002",
+    "objective": "Obtener la dirección de una variable con &",
+    "correctOptionId": "00000006-0000-4000-8000-00000000000d",
+    "explanation": "El operador & colocado antes de una variable da su dirección."
+  },
+  {
+    "questionId": "00000005-0000-4000-8000-000000000003",
+    "objective": "Distinguir la declaración de un puntero de la de una variable común",
+    "correctOptionId": "00000006-0000-4000-8000-000000000015",
+    "explanation": "En una declaración, el * indica que p es un puntero. `int &p` no es C válido."
+  }
+]

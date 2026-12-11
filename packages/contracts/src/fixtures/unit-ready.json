@@ -1,0 +1,125 @@
+{
+  "id": "00000002-0000-4000-8000-000000000001",
+  "courseId": "00000001-0000-4000-8000-000000000001",
+  "position": 1,
+  "title": "Qué es un puntero",
+  "objective": "Explicar qué guarda un puntero y obtener la dirección de una variable con &",
+  "status": "ready",
+  "lessonMarkdown": "## Una dirección en lugar de un valor\n\nCada variable ocupa un lugar en la memoria, y ese lugar tiene una **dirección**. Un **puntero** es una variable que guarda la dirección de otro objeto [S1].\n\n## Obtener una dirección\n\nEl operador `&` da la dirección de una variable [S2]:\n\n```c\nint edad = 20;\nint *p = &edad;\n```\n\n| Expresión | Qué representa |\n| --- | --- |\n| `edad` | El valor, `20` |\n| `&edad` | La dirección de `edad` |\n| `p` | Esa misma dirección |\n",
+  "exampleMarkdown": "```c\n#include <stdio.h>\n\nint main(void) {\n    int edad = 20;\n    int *p = &edad;\n\n    printf(\"Valor: %d\\n\", edad);\n    printf(\"Dirección: %p\\n\", (void *)p);\n    return 0;\n}\n```\n\nLa dirección que se imprime puede cambiar en cada ejecución.\n",
+  "exercise": {
+    "prompt": "Declara una variable `nota` de tipo `int` con valor 9 y un puntero `p` que guarde su dirección.",
+    "hints": [
+      "El tipo del puntero debe corresponder con el de `nota`.",
+      "Usa `&` para obtener la dirección."
+    ],
+    "solution": "```c\nint nota = 9;\nint *p = &nota;\n```"
+  },
+  "sources": [
+    {
+      "id": "00000003-0000-4000-8000-000000000001",
+      "ref": "S1",
+      "title": "Pointer declaration - cppreference.com",
+      "url": "https://en.cppreference.com/w/c/language/pointer",
+      "excerpts": [
+        "[Texto de ejemplo] Un puntero es un objeto que hace referencia a otro objeto o a una función."
+      ]
+    },
+    {
+      "id": "00000003-0000-4000-8000-000000000002",
+      "ref": "S2",
+      "title": "Member access operators - cppreference.com",
+      "url": "https://en.cppreference.com/w/c/language/operator_member_access",
+      "excerpts": [
+        "[Texto de ejemplo] El operador & produce la dirección de memoria de su operando."
+      ]
+    }
+  ],
+  "citations": [
+    {
+      "id": "00000004-0000-4000-8000-000000000001",
+      "sourceId": "00000003-0000-4000-8000-000000000001",
+      "claim": "Un puntero guarda la dirección de otro objeto.",
+      "excerpt": "[Texto de ejemplo] Un puntero es un objeto que hace referencia a otro objeto o a una función."
+    },
+    {
+      "id": "00000004-0000-4000-8000-000000000002",
+      "sourceId": "00000003-0000-4000-8000-000000000002",
+      "claim": "El operador & da la dirección de una variable.",
+      "excerpt": "[Texto de ejemplo] El operador & produce la dirección de memoria de su operando."
+    }
+  ],
+  "questions": [
+    {
+      "id": "00000005-0000-4000-8000-000000000001",
+      "position": 1,
+      "prompt": "¿Qué guarda una variable de tipo puntero?",
+      "objective": "Identificar qué guarda un puntero",
+      "options": [
+        {
+          "id": "00000006-0000-4000-8000-000000000001",
+          "position": 1,
+          "label": "Una copia del valor de otra variable"
+        },
+        {
+          "id": "00000006-0000-4000-8000-000000000002",
+          "position": 2,
+          "label": "La dirección de memoria de un objeto"
+        },
+        {
+          "id": "00000006-0000-4000-8000-000000000003",
+          "position": 3,
+          "label": "El nombre de otra variable"
+        }
+      ]
+    },
+    {
+      "id": "00000005-0000-4000-8000-000000000002",
+      "position": 2,
+      "prompt": "Si `int edad = 20;`, ¿qué expresión da la dirección de `edad`?",
+      "objective": "Obtener la dirección de una variable con &",
+      "options": [
+        {
+          "id": "00000006-0000-4000-8000-00000000000b",
+          "position": 1,
+          "label": "`*edad`"
+        },
+        {
+          "id": "00000006-0000-4000-8000-00000000000c",
+          "position": 2,
+          "label": "`edad`"
+        },
+        {
+          "id": "00000006-0000-4000-8000-00000000000d",
+          "position": 3,
+          "label": "`&edad`"
+        }
+      ]
+    },
+    {
+      "id": "00000005-0000-4000-8000-000000000003",
+      "position": 3,
+      "prompt": "¿Cuál de estas líneas declara un puntero a `int`?",
+      "objective": "Distinguir la declaración de un puntero de la de una variable común",
+      "options": [
+        {
+          "id": "00000006-0000-4000-8000-000000000015",
+          "position": 1,
+          "label": "`int *p;`"
+        },
+        {
+          "id": "00000006-0000-4000-8000-000000000016",
+          "position": 2,
+          "label": "`int p;`"
+        },
+        {
+          "id": "00000006-0000-4000-8000-000000000017",
+          "position": 3,
+          "label": "`int &p;`"
+        }
+      ]
+    }
+  ],
+  "latestResult": null,
+  "reinforcements": []
+}

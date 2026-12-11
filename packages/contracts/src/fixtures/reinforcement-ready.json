@@ -1,0 +1,14 @@
+{
+  "id": "00000007-0000-4000-8000-000000000001",
+  "objective": "Obtener la dirección de una variable con &",
+  "status": "ready",
+  "title": "Practica: la dirección con &",
+  "contentMarkdown": "Elegiste `*edad`, pero `*` sirve para acceder al valor al que apunta un **puntero**, y `edad` es un `int`.\n\nPara obtener la dirección de una variable se usa `&`:\n\n```c\nint edad = 20;\nint *p = &edad;\n```\n\nLee `&edad` como «la dirección de edad».\n",
+  "exercise": {
+    "prompt": "Completa la línea para que `q` guarde la dirección de `total`:\n\n```c\nint total = 50;\nint *q = ____;\n```",
+    "hints": [
+      "Necesitas la dirección de `total`, no su valor."
+    ],
+    "solution": "`&total`"
+  }
+}

@@ -200,16 +200,16 @@ El responsable de backend publica los tipos compartidos al arrancar en `packages
 | Ruta | Contrato mínimo | Responsable |
 | --- | --- | --- |
 | `POST /api/courses` | `{ topic }` → `202` con `{ courseId }`. | Backend |
-| `GET /api/courses/:courseId` | Título, estado del curso y lista ordenada de unidades con `id`, `title` y `status`. | Backend |
-| `GET /api/units/:unitId` | Lección, ejercicio, fuentes y preguntas con sus opciones (sin la respuesta correcta). Incluir la práctica de refuerzo del alumno si ya está disponible. | Backend, con el contrato de evaluación |
-| `POST /api/units/:unitId/quiz-attempts` | Selecciones por ID de pregunta → puntuación, objetivo fallado y estado de la práctica. | Evaluación |
+| `GET /api/courses/:courseId` | Título, estado del curso, lista ordenada de unidades con `id`, `title` y `status`, y `events` con la actividad de los agentes. | Backend |
+| `GET /api/units/:unitId` | Lección, ejercicio, fuentes y preguntas con sus opciones (sin la respuesta correcta). Incluir en `latestResult` la última respuesta del alumno a cada pregunta y en `reinforcements` sus prácticas con su estado. | Backend, con el contrato de evaluación |
+| `POST /api/units/:unitId/quiz-attempts` | `{ answers: [{ questionId, optionId }] }` → puntuación, resultado por pregunta con su objetivo fallado y `reinforcements` con el estado de cada práctica. | Evaluación |
 
 **Estados**
 
 - Unidades y prácticas de refuerzo: `queued`, `generating`, `ready`, `needs_review` y `failed`.
 - Cursos: `queued`, `generating`, `ready`, `partial` (alguna unidad quedó en `needs_review` o `failed`) y `failed`.
 
-Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
+Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`, entre otros; ver `packages/contracts/README.md`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
 
 ## Reparto para cuatro personas
 
