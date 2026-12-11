@@ -1,6 +1,22 @@
 import type { Lesson, Review } from "@deskathon/contracts";
 import type { ResearchedSource } from "./types";
 
+/** Pasajes continuos de la evidencia original, sin reconstruir ni normalizar su texto. */
+export function evidencePassages(source: ResearchedSource): string[] {
+  const passages = new Set<string>();
+  for (const excerpt of source.excerpts) {
+    for (const paragraph of excerpt.split(/\n\s*\n/)) {
+      const text = paragraph.trim();
+      if (!text) continue;
+      passages.add(text);
+      for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+        if (sentence.trim()) passages.add(sentence.trim());
+      }
+    }
+  }
+  return [...passages];
+}
+
 /** Comprueba procedencia literal; el Revisor decide el respaldo semántico. */
 export function citationProblems(lesson: Lesson, sources: ResearchedSource[]): Review["corrections"] {
   const problems: Review["corrections"] = [];

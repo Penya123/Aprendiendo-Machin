@@ -1,5 +1,6 @@
 import type { Lesson } from "@deskathon/contracts";
 import type { ResearchedSource } from "../types";
+import { evidencePassages } from "../evidence";
 
 /** Evidencia sintética exclusiva de pruebas, no citas de una fuente real. */
 export const sources: ResearchedSource[] = [{
@@ -21,3 +22,12 @@ export const supportedLesson: Lesson = {
     options: ["La dirección de x", "El valor de x"], correctOptionIndex: 0,
     explanation: "El operador & obtiene la dirección. [S1]" }],
 };
+
+/** Forma interna seleccionada por el modelo; la app resuelve los IDs al contrato público. */
+export function draftOutput(lesson: Lesson, fromSources = sources) {
+  return { ...lesson, citations: lesson.citations.map(({ sourceRef, claim, excerpt }) => {
+    const source = fromSources.find((source) => source.ref === sourceRef);
+    const index = source ? evidencePassages(source).indexOf(excerpt) : -1;
+    return { sourceRef, claim, excerptId: `E${index + 1}` };
+  }) };
+}
