@@ -244,3 +244,29 @@ Para retomar desde otro chat, deja en el PR o en el hilo del equipo **rama y úl
 Resultado terminado **30**, trabajo real de los agentes **25**, facilidad para el consumidor **20**, originalidad **15**, video y descripción **10**. La parte distintiva de la demo es el refuerzo que aparece dentro del curso a partir del error de un alumno. La entrega oficial pide repo público, video de hasta **2 minutos** visible sin cuenta y una descripción. El video y el código son los materiales que revisa el jurado. [Rúbrica y reglas oficiales](https://deskathon.deska.dev/en-vivo)
 
 **Bono Deska, después del recorrido principal.** Hasta **7 puntos** por el panel y **3 adicionales** por acciones para otros agentes. El panel puede importar un JSON de un curso exportado desde la web, mostrar las lecciones y ofrecer `consultarLeccion` sobre el contenido local. Deska exige que los paneles con permiso `agent` operen sin acceso a hosts externos. Para la entrega, mostrar el panel en el video y documentar la instalación en el README. [Reglas del bono](https://deskathon.deska.dev/en-vivo) · [Acciones y permisos del panel](https://www.deska.dev/docs/panel-mcp)
+
+## Estado actual y decisiones
+
+Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00, hora de Mazatlán.** Actualizar esta sección al integrar cada parte.
+
+| Parte | Estado |
+| --- | --- |
+| Monorepo con npm workspaces | Listo. `frontend/` y `backend/` todavía necesitan su `package.json`. |
+| `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
+| `backend/` | Sin código todavía. Sigue la API local con Hono y agentes simulados; después, los agentes reales y AWS. |
+| Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
+
+**Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos.
+
+- **Frontend:** agregar `"@deskathon/contracts": "*"` a las dependencias de `frontend/package.json` y `transpilePackages: ["@deskathon/contracts"]` en `next.config.ts`. Importar los datos de prueba desde `@deskathon/contracts/fixtures`.
+- **Evaluación:** con `attemptRequestFixture` y `answerKeyFixture`, la calificación debe producir los `score` y `results` de `attemptFailedFixture`.
+- **Agentes:** usar `planSchema`, `lessonSchema`, `reviewSchema` y `reinforcementSchema` como salidas estructuradas. No agregarles campos opcionales: usar `null`.
+
+**Decisiones que afectan a todos**
+
+- **Los cursos se crean solo con `POST /api/courses`.** La migración `0001` también permite insertarlos desde el navegador, pero esos cursos no entrarían a la cola y se quedarían en `queued`. Queda pendiente quitar ese permiso en una migración `0002`.
+- `GET /api/courses/:courseId` incluye `events` para mostrar la actividad real de los agentes.
+- `GET /api/units/:unitId` incluye `latestResult` para conservar el resultado del quiz al recargar.
+- Se puede contestar todo el quiz o solo algunas preguntas. Cada objetivo fallado genera su propia práctica, así que `reinforcements` es una lista.
+- `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
+- Los fragmentos de las fuentes en los fixtures son textos de ejemplo, no citas literales. No usarlos en la grabación.
