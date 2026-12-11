@@ -10,6 +10,7 @@ import { COURSE_STATUS_LABEL, LEVEL_LABEL, isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
 import { CourseIndex, canOpenUnit } from "./CourseIndex";
 import { ErrorState } from "./ErrorState";
+import { ReconnectNotice } from "./ReconnectNotice";
 import { GenerationProgress } from "./GenerationProgress";
 import { AlertIcon, ChevronLeftIcon } from "./Icons";
 import { CourseSkeleton } from "./Skeletons";
@@ -38,6 +39,8 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
       <p role="status" className="visually-hidden">
         {announcement}
       </p>
+
+      <ReconnectNotice error={error} />
 
       <nav aria-label="Ruta de navegación" className="meta">
         <Link href="/" transitionTypes={["nav-back"]} className="inline-flex min-h-11 items-center gap-1 hover:text-sello">
