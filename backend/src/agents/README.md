@@ -52,12 +52,19 @@ const lesson = await redactarLeccion({ ...input, sources: research.sources });
 ```
 
 Devuelve `Lesson` con `lessonSchema` mediante `generateText` y `Output.object`.
+El esquema de salida restringe cada cita a una ref recuperada y a un pasaje
+literal de esa misma fuente. Los pasajes son párrafos u oraciones continuas de
+los fragmentos originales; el modelo selecciona `excerptId` de un esquema interno
+y la app completa `excerpt` copiando el texto original. La forma del contrato
+`Lesson` no cambia. Los prompts solo reciben ref, título, URL y pasajes;
+los UUID y metadatos de persistencia quedan fuera del modelo.
 Incluye ejemplo, ejercicio y quiz con respuestas; **nunca enviar este objeto
 directamente al navegador**. Backend separa las respuestas en `question_answers`
 y construye la respuesta pública con `getUnitResponseSchema`.
 
 Se comprueban refs, marcadores y procedencia literal de los fragmentos. Una cita
-inválida lanza `LessonEvidenceError` con `corrections`. Esto verifica procedencia,
+inválida lanza `LessonEvidenceError` con `corrections` y el borrador en `lesson`
+para permitir una corrección explícita en el coordinador. Esto verifica procedencia,
 no la relación semántica entre afirmación y evidencia: esa tarea es del Revisor.
 Para corregir un borrador, pasar `previousLesson` y `review` junto a las fuentes.
 
@@ -105,11 +112,17 @@ implementación». La vincula a una fuente recuperada y a un fragmento literal d
 esa fuente, por lo que pasa la comprobación de procedencia. Ejecuta **el Revisor
 real** y exige que rechace e identifique explícitamente la afirmación sobre
 128 bytes. Una aprobación o un rechazo por otro motivo termina con código 1.
+Guarda el resultado, el modelo y los IDs de búsqueda en
+`/tmp/deskathon-agents/pointers-unsupported-review.json` (0600).
 
-La demo devuelve 1 y conserva la revisión si la lección queda en `needs_review`;
-no fuerza una aprobación ni aplica correcciones de forma oculta. Backend es el
-responsable de coordinar la ronda automática descrita arriba. Una búsqueda o
-generación fallida devuelve 1 sin sustituirla por datos simulados.
+La demo guarda las fuentes, el borrador y la revisión al completar cada paso.
+Aplica como máximo una ronda de corrección explícita y registra `revisionRound`:
+si fallan las citas literales, vuelve al Diseñador con el borrador y los errores;
+si el Revisor pide evidencia, vuelve a investigar antes de redactar. La validación
+de citas del sistema no se presenta como una revisión hecha por el modelo.
+Devuelve 1 si termina en `needs_review` y conserva los resultados para inspección.
+Backend debe coordinar la misma política al integrarlo con la base de datos y
+la cola. Una llamada fallida devuelve 1 sin sustituirla por datos simulados.
 
 `npm test` comprueba el adaptador y las validaciones con respuestas simuladas.
 **No demuestra la capacidad semántica de GPT**: esa se comprueba con

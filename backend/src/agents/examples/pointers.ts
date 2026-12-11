@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { investigarLeccion, redactarLeccion, revisarLeccion } from "../index";
+import { runLessonExample } from "./lesson-flow";
 
 const input = {
   topic: "Punteros en C",
@@ -11,26 +11,19 @@ const input = {
 
 async function main() {
   const artifactPath = resolve(process.argv[2] ?? "/tmp/deskathon-agents/pointers.json");
-  console.error("Investigador: ejecutando Parallel Search.");
-  const research = await investigarLeccion(input);
-  console.error(`Investigador: ${research.sources.length} fuentes con fragmentos recuperados.`);
-  console.error("Diseñador: redactando una lección estructurada.");
-  const lesson = await redactarLeccion({ ...input, sources: research.sources });
-  console.error("Revisor: comprobando afirmaciones, ejemplo, ejercicio y quiz.");
-  const review = await revisarLeccion({ ...input, lesson, sources: research.sources });
-  const result = {
-    input, research, lesson, review,
-    status: review.approved ? "ready" : "needs_review",
-  };
   // Artefacto local de servidor: incluye las respuestas correctas del quiz.
   await mkdir(dirname(artifactPath), { recursive: true });
-  await writeFile(artifactPath, JSON.stringify(result, null, 2), { mode: 0o600 });
+  const result = await runLessonExample(input, {}, async (checkpoint) => {
+    await writeFile(artifactPath, JSON.stringify(checkpoint, null, 2), { mode: 0o600 });
+  }, console.error);
   console.log(JSON.stringify({
-    artifactPath, status: result.status, searchIds: research.searchIds,
-    sources: research.sources.map(({ ref, title, url }) => ({ ref, title, url })),
-    questions: lesson.questions.length, review,
+    artifactPath, status: result.status, revisionRound: result.revisionRound,
+    searchIds: result.research.searchIds,
+    sources: result.research.sources.map(({ ref, title, url }) => ({ ref, title, url })),
+    questions: result.lesson?.questions.length ?? 0, review: result.review,
+    citationCorrections: result.citationCorrections,
   }, null, 2));
-  if (!review.approved) process.exitCode = 1;
+  if (result.status !== "ready") process.exitCode = 1;
 }
 
 main().catch((error: unknown) => {
