@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
+import { colorSchemeInitScript } from "@/lib/color-scheme";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/config";
 import "./globals.css";
 
@@ -26,7 +27,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${inter.variable} ${sourceSerif.variable} ${jetbrains.variable}`}>
+    // suppressHydrationWarning: el script de <head> puede añadir data-color-scheme antes de hidratar.
+    <html
+      lang="es"
+      className={`${inter.variable} ${sourceSerif.variable} ${jetbrains.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Aplica el modo claro/oscuro guardado antes del primer pintado (sin destello). */}
+        <script dangerouslySetInnerHTML={{ __html: colorSchemeInitScript }} />
+      </head>
       <body className="flex min-h-dvh flex-col font-sans antialiased">
         <a
           href="#contenido"

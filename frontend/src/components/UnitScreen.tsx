@@ -121,7 +121,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
 
               {unit.exercise && (
                 <Section id="ejercicio" title="Ejercicio">
-                  <ExerciseCard exercise={unit.exercise} />
+                  <ExerciseCard exercise={unit.exercise} sourceRefs={sourceRefs} />
                 </Section>
               )}
 
@@ -146,6 +146,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                     unitId={unit.id}
                     questions={unit.questions}
                     latestResult={unit.latestResult}
+                    sourceRefs={sourceRefs}
                     onGraded={handleGraded}
                   />
                 </Section>
@@ -155,7 +156,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                 <Section id="refuerzo" title="Tu práctica de refuerzo">
                   <div className="space-y-6">
                     {unit.reinforcements.map((r) => (
-                      <ReinforcementCard key={r.id} reinforcement={r} />
+                      <ReinforcementCard key={r.id} reinforcement={r} sourceRefs={sourceRefs} />
                     ))}
                   </div>
                 </Section>

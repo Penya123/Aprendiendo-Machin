@@ -13,13 +13,15 @@ interface QuizFormProps {
   questions: Question[];
   /** latestResult de la unidad: la última respuesta a cada pregunta, para conservarla al recargar. */
   latestResult: QuizResult | null;
+  /** Refs de las fuentes de la unidad, para enlazar las marcas [S1] de enunciados y explicaciones. */
+  sourceRefs?: readonly string[];
   onGraded: (response: CreateQuizAttemptResponse) => void;
 }
 
 const selectionsFrom = (result: QuizResult | null) =>
   Object.fromEntries((result?.results ?? []).map((r) => [r.questionId, r.selectedOptionId]));
 
-export function QuizForm({ unitId, questions, latestResult, onGraded }: QuizFormProps) {
+export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onGraded }: QuizFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const summaryRef = useRef<HTMLHeadingElement>(null);
   const [result, setResult] = useState<QuizResult | null>(latestResult);
@@ -110,7 +112,7 @@ export function QuizForm({ unitId, questions, latestResult, onGraded }: QuizForm
                   Pregunta {qi + 1} de {questions.length}
                 </span>
                 <span className="mt-1 block font-serif text-lg leading-snug text-ink">
-                  <InlineMarkdown>{question.prompt}</InlineMarkdown>
+                  <InlineMarkdown sourceRefs={sourceRefs}>{question.prompt}</InlineMarkdown>
                 </span>
               </legend>
 
@@ -141,7 +143,7 @@ export function QuizForm({ unitId, questions, latestResult, onGraded }: QuizForm
                         className="mt-1 size-4 shrink-0"
                       />
                       <span className="flex-1 text-ink">
-                        <InlineMarkdown>{option.label}</InlineMarkdown>
+                        <InlineMarkdown sourceRefs={sourceRefs}>{option.label}</InlineMarkdown>
                       </span>
                       {isCorrectOption && (
                         <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-success">
@@ -168,7 +170,7 @@ export function QuizForm({ unitId, questions, latestResult, onGraded }: QuizForm
               {questionResult && (
                 <p className="mt-3 rounded-lg bg-surface-muted p-3 text-sm text-ink">
                   <span className="font-semibold">{questionResult.isCorrect ? "Bien: " : "Explicación: "}</span>
-                  <InlineMarkdown>{questionResult.explanation}</InlineMarkdown>
+                  <InlineMarkdown sourceRefs={sourceRefs}>{questionResult.explanation}</InlineMarkdown>
                 </p>
               )}
             </fieldset>

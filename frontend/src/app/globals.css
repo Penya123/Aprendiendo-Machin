@@ -2,11 +2,19 @@
 
 /*
  * Sistema de diseño · estilo académico.
- * Colores con light-dark(): siguen la preferencia del sistema (sin interruptor,
- * como recomienda Modern Web Guidance) y adaptan la UI nativa vía color-scheme.
+ * Colores con light-dark(): por defecto siguen la preferencia del sistema y adaptan
+ * la UI nativa vía color-scheme. El interruptor del encabezado (ThemeToggle) puede
+ * fijar un esquema con data-color-scheme en <html>; sin JS, se sigue al sistema.
  */
 :root {
   color-scheme: light dark;
+
+  &[data-color-scheme="light"] {
+    color-scheme: light;
+  }
+  &[data-color-scheme="dark"] {
+    color-scheme: dark;
+  }
 
   /* Papel y tinta */
   --paper: light-dark(oklch(98.4% 0.006 85), oklch(17.5% 0.014 262));
@@ -114,6 +122,49 @@ blockquote {
   padding: 0 !important;
   border: 0 !important;
   white-space: nowrap !important;
+}
+
+/* ───────── Interruptor de tema: muestra solo la acción disponible (sin depender de JS) ───────── */
+.theme-toggle__to-light {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-scheme="light"]) .theme-toggle__to-light {
+    display: contents;
+  }
+  :root:not([data-color-scheme="light"]) .theme-toggle__to-dark {
+    display: none;
+  }
+}
+
+:root[data-color-scheme="dark"] {
+  & .theme-toggle__to-light {
+    display: contents;
+  }
+  & .theme-toggle__to-dark {
+    display: none;
+  }
+}
+
+/* ───────── Marca de cita [S1] enlazada a su fuente (lección, ejercicios, quiz, refuerzo) ───────── */
+a.cite-ref {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: 0.35em;
+  text-decoration: none;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1px solid transparent;
+  border-radius: 0.35em;
+  padding: 0 0.35em;
+  margin-inline: 0.1em;
+}
+a.cite-ref:hover {
+  border-color: var(--brand);
 }
 
 /* ───────── Formularios: feedback solo tras interacción (:user-invalid) ───────── */
@@ -334,34 +385,14 @@ progress.loading-spinner:indeterminate {
     font-size: 1.05rem;
   }
 
-  & a {
+  & a:not(.cite-ref) {
     color: var(--brand);
     text-decoration: underline;
     text-underline-offset: 0.18em;
     text-decoration-thickness: 1px;
   }
-  & a:hover {
+  & a:not(.cite-ref):hover {
     text-decoration-thickness: 2px;
-  }
-
-  /* Marca de cita [S1] enlazada a su fuente */
-  & a.cite-ref {
-    display: inline-block;
-    font-family: var(--font-sans);
-    font-size: 0.72em;
-    font-weight: 600;
-    line-height: 1.4;
-    vertical-align: 0.35em;
-    text-decoration: none;
-    color: var(--brand);
-    background: var(--brand-soft);
-    border: 1px solid transparent;
-    border-radius: 0.35em;
-    padding: 0 0.35em;
-    margin-inline: 0.1em;
-  }
-  & a.cite-ref:hover {
-    border-color: var(--brand);
   }
 
   & ul,

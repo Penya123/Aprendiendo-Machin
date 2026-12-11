@@ -75,7 +75,7 @@ CORS_ORIGIN=                      # dominio de Vercel, p. ej. https://aprendiend
 
 Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. El frontend ya trae un **modo demo**: si `NEXT_PUBLIC_API_URL` está vacío, usa una API simulada en el navegador (`frontend/src/lib/mock-api.ts`) que imita el contrato completo, incluido el refuerzo tras un error. Al definir la variable pasa a llamar al backend real sin otros cambios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
 
-**Navegadores soportados:** versiones actuales de Chrome, Edge, Brave, Opera, Firefox y Safari. Por defecto se usan funciones *Baseline Widely available*; una función más nueva solo entra con fallback o como mejora progresiva. El frontend sigue las guías de **Modern Web Guidance** (plugin de Claude `modern-web-guidance`): HTML nativo (`<progress>`, `<details>`, `fieldset`/`radio`), `color-scheme` + `light-dark()` para el modo oscuro del sistema, `:user-invalid` para errores de formulario y container queries. Quien toque HTML/CSS/JS del navegador (incluido `deska-panel/`) debe consultarlas antes de escribir código.
+**Navegadores soportados:** versiones actuales de Chrome, Edge, Brave, Opera, Firefox y Safari. Por defecto se usan funciones *Baseline Widely available*; una función más nueva solo entra con fallback o como mejora progresiva. El frontend sigue las guías de **Modern Web Guidance** (plugin de Claude `modern-web-guidance`): HTML nativo (`<progress>`, `<details>`, `fieldset`/`radio`), `color-scheme` + `light-dark()` para seguir el modo claro/oscuro del sistema (con un interruptor en el encabezado que fija `data-color-scheme` en `<html>` y lo guarda en `localStorage`), `:user-invalid` para errores de formulario y container queries. Quien toque HTML/CSS/JS del navegador (incluido `deska-panel/`) debe consultarlas antes de escribir código.
 
 **Tecnologías para las ampliaciones:** `pdfjs-dist` para PDF con texto seleccionable, OAuth de Google con Classroom API y Forms API para el modo docente, y HTML/CSS/JavaScript con `panel.json` y el SDK de Deska para el bono. Cada ampliación se retoma cuando esté integrado el flujo base.
 
@@ -106,7 +106,7 @@ frontend/                         # FRONTEND · Next.js en Vercel (Root Director
   public/
   src/
     app/
-      globals.css                 # tokens de diseño (light-dark), progreso, spinner, prosa de lecciones
+      globals.css                 # tokens de diseño (light-dark, data-color-scheme), progreso, spinner, prosa de lecciones
       page.tsx                    # portada: campo topic + "Generar curso"
       courses/[courseId]/
         page.tsx                  # índice + estado de generación
@@ -219,7 +219,7 @@ Los ejemplos válidos del plan, de una lección lista y de un intento fallido vi
 Notas para quien implemente la API, desde el frontend:
 
 - **CORS:** permitir el origen de Vercel, los métodos `GET`, `POST` y `OPTIONS`, y las cabeceras `Authorization` y `Content-Type`.
-- **Marcas de cita:** si el texto de la lección incluye marcas `[S1]`, `[S2]`… que coinciden con `sources[].ref`, el frontend las convierte en enlaces a la fuente. Conviene que el Diseñador las use.
+- **Marcas de cita:** si el texto de la lección incluye marcas `[S1]`, `[S2]`… que coinciden con `sources[].ref`, el frontend las convierte en enlaces a la fuente; una marca que no coincide con ninguna fuente de la unidad se oculta. Vale en la lección, el ejemplo, los ejercicios (enunciado, pistas y solución), el quiz (enunciados, opciones y explicaciones) y las prácticas de refuerzo. Conviene que el Diseñador las use y solo con refs de la unidad.
 - **Sondeo:** mientras el curso, una unidad o un refuerzo estén en `queued` o `generating`, el frontend vuelve a pedir el recurso cada 2 s. No hace falta Realtime para la demo.
 
 ## Reparto para cuatro personas
@@ -264,11 +264,11 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 | --- | --- |
 | Monorepo con npm workspaces | Listo. `backend/` todavía necesita su `package.json`. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
-| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. |
+| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Modo claro/oscuro: sigue al sistema y tiene un interruptor en el encabezado. |
 | `backend/` | Sin código todavía. Sigue la API local con Hono y agentes simulados; después, los agentes reales y AWS. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
-**Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos.
+**Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos. En `frontend/`, `typecheck` ejecuta `next typegen && tsc --noEmit` para validar también los tipos de rutas.
 
 - **Frontend:** ya depende de `@deskathon/contracts` (con `transpilePackages` en `next.config.ts`). Para conectarlo a la API local, definir `NEXT_PUBLIC_API_URL` y las variables públicas de Supabase en `frontend/.env.local`.
 - **Evaluación:** con `attemptRequestFixture` y `answerKeyFixture`, la calificación debe producir los `score` y `results` de `attemptFailedFixture`.
