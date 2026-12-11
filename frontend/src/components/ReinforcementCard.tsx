@@ -6,7 +6,14 @@ import { Markdown } from "./Markdown";
 import { Spinner } from "./Spinner";
 
 /** Práctica que el agente agregó al curso a partir del error del alumno. */
-export function ReinforcementCard({ reinforcement }: { reinforcement: Reinforcement }) {
+export function ReinforcementCard({
+  reinforcement,
+  sourceRefs = [],
+}: {
+  reinforcement: Reinforcement;
+  /** Refs de las fuentes de la unidad, para enlazar las marcas [S1] de la práctica. */
+  sourceRefs?: readonly string[];
+}) {
   const generating = isInProgress(reinforcement.status);
   const failed = reinforcement.status === "failed";
 
@@ -47,12 +54,14 @@ export function ReinforcementCard({ reinforcement }: { reinforcement: Reinforcem
           </p>
         )}
 
-        {!generating && reinforcement.contentMarkdown && <Markdown>{reinforcement.contentMarkdown}</Markdown>}
+        {!generating && reinforcement.contentMarkdown && (
+          <Markdown sourceRefs={sourceRefs}>{reinforcement.contentMarkdown}</Markdown>
+        )}
 
         {!generating && reinforcement.exercise && (
           <div className="mt-5">
             <h4 className="mb-3 font-serif text-base font-semibold">Ejercicio de práctica</h4>
-            <ExerciseCard exercise={reinforcement.exercise} />
+            <ExerciseCard exercise={reinforcement.exercise} sourceRefs={sourceRefs} />
           </div>
         )}
       </div>

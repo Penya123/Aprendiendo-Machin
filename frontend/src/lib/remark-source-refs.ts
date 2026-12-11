@@ -1,6 +1,9 @@
 /**
- * Plugin de remark: convierte marcas como "[S1]" del texto en enlaces a la fuente (#fuente-S1).
- * Solo enlaza referencias que existen en la unidad; el resto se deja como texto.
+ * Plugin de remark para las marcas de cita "[S1]" del texto generado:
+ * - si la referencia existe en la unidad, se convierte en un enlace a la fuente (#fuente-S1);
+ * - si no existe (o no se pasaron refs), se oculta junto con el espacio que la precede,
+ *   para que el alumno nunca vea una marca rota.
+ * No toca el código (inline ni en bloque) ni el texto que ya está dentro de un enlace.
  */
 
 interface MdNode {
@@ -11,30 +14,36 @@ interface MdNode {
   data?: { hProperties?: Record<string, unknown> };
 }
 
-const REF_PATTERN = /\[(S\d{1,3})\]/g;
+const REF_PATTERN = /(\s*)\[(S\d{1,3})\]/g;
 
 export const sourceAnchorId = (ref: string) => `fuente-${ref}`;
 
-export function remarkSourceRefs(options: { refs: string[] }) {
-  const known = new Set(options.refs);
+export function remarkSourceRefs(options: { refs?: readonly string[] } = {}) {
+  const known = new Set(options.refs ?? []);
 
   const splitText = (value: string): MdNode[] => {
     const out: MdNode[] = [];
     let last = 0;
+    let changed = false;
     for (const match of value.matchAll(REF_PATTERN)) {
-      const ref = match[1];
-      if (!known.has(ref)) continue;
+      const [whole, space, ref] = match;
       const index = match.index ?? 0;
-      if (index > last) out.push({ type: "text", value: value.slice(last, index) });
-      out.push({
-        type: "link",
-        url: `#${sourceAnchorId(ref)}`,
-        data: { hProperties: { className: "cite-ref", "aria-label": `Fuente ${ref}` } },
-        children: [{ type: "text", value: ref }],
-      });
-      last = index + match[0].length;
+      changed = true;
+      if (known.has(ref)) {
+        const before = value.slice(last, index) + space;
+        if (before) out.push({ type: "text", value: before });
+        out.push({
+          type: "link",
+          url: `#${sourceAnchorId(ref)}`,
+          data: { hProperties: { className: "cite-ref", "aria-label": `Fuente ${ref}` } },
+          children: [{ type: "text", value: ref }],
+        });
+      } else if (index > last) {
+        out.push({ type: "text", value: value.slice(last, index) });
+      }
+      last = index + whole.length;
     }
-    if (last === 0) return [{ type: "text", value }];
+    if (!changed) return [{ type: "text", value }];
     if (last < value.length) out.push({ type: "text", value: value.slice(last) });
     return out;
   };

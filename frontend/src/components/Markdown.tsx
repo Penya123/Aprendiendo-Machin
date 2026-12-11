@@ -40,8 +40,8 @@ export function Markdown({
   className = "",
 }: {
   children: string;
-  /** Refs de fuentes de la unidad (["S1", "S2"]) para enlazar las marcas [S1] del texto. */
-  sourceRefs?: string[];
+  /** Refs de fuentes de la unidad (["S1", "S2"]): las marcas [S1] se enlazan; las desconocidas se ocultan. */
+  sourceRefs?: readonly string[];
   className?: string;
 }) {
   return (

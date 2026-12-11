@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SITE_NAME, isDemoMode } from "@/lib/config";
 import { BookIcon } from "./Icons";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function SiteHeader() {
   return (
@@ -15,12 +16,15 @@ export function SiteHeader() {
           </span>
           {SITE_NAME}
         </Link>
-        {isDemoMode && (
-          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-accent-soft px-3 py-1 text-xs text-ink">
-            <span className="font-semibold">Modo demo</span>
-            <span className="text-ink-muted">datos de ejemplo locales</span>
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {isDemoMode && (
+            <p className="inline-flex items-center gap-2 rounded-full border border-line bg-accent-soft px-3 py-1 text-xs text-ink">
+              <span className="font-semibold">Modo demo</span>
+              <span className="text-ink-muted">datos de ejemplo locales</span>
+            </p>
+          )}
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );
