@@ -270,3 +270,49 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 - Se puede contestar todo el quiz o solo algunas preguntas. Cada objetivo fallado genera su propia práctica, así que `reinforcements` es una lista.
 - `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
 - Los fragmentos de las fuentes en los fixtures son textos de ejemplo, no citas literales. No usarlos en la grabación.
+
+## Contexto actualizado de Agentes e investigación
+
+Este apartado actualiza el estado anterior del módulo y sustituye la elección de
+modelo indicada antes en este documento: por decisión del equipo, los agentes
+usan **GPT-5 mini** (`openai/gpt-5-mini`) mediante AI Gateway. La constante está
+en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
+
+- Rama de trabajo: `feat/agents-research`, creada desde `main` en `6bb2a4d`.
+- El workspace `backend/` ya tiene `package.json` para ejecutar los agentes. La
+  API HTTP, la persistencia y el worker siguen pendientes de integración por Backend.
+- `backend/src/agents/index.ts` exporta `investigarLeccion`, `redactarLeccion` y
+  `revisarLeccion`. Se reutilizan `Lesson`, `Review` y los esquemas compartidos
+  de `@deskathon/contracts` sin modificar los contratos públicos.
+- El Investigador fuerza `gateway.tools.parallelSearch()` y conserva títulos,
+  URLs, fragmentos, consulta e IDs de búsqueda de la respuesta nativa. La app
+  asigna los UUID y las refs `S1`, `S2`, etc.; Backend debe conservarlos al guardar.
+- El Diseñador usa `generateText` con `Output.object({ schema: lessonSchema })`.
+  Comprueba refs, marcadores y fragmentos literales. La lección incluye las
+  respuestas correctas del quiz y es exclusiva del servidor.
+- El Revisor compara las afirmaciones, el ejemplo, el ejercicio y el quiz contra
+  los fragmentos. Devuelve `Review`; una revisión contradictoria o una cita
+  inválida no puede producir aprobación. Backend coordina la ronda de corrección
+  y deja `needs_review` si no obtiene aprobación.
+- Todas las instalaciones y ejecuciones se hacen con `shell.nix` (Node.js 24 y
+  npm): `nix develop -f shell.nix`, seguido de `npm ci`, `npm run typecheck` y
+  `npm test`. La última batería verificada contiene 13 pruebas de agentes y
+  6 de contratos, todas aprobadas con respuestas simuladas.
+- `backend/.env` contiene la credencial local; ya está ignorado por la regla
+  `.env` y no está versionado. No imprimir ni agregar la clave a commits.
+- La prueba real se intentó con la credencial configurada, pero AI Gateway pidió
+  agregar una tarjeta en Vercel para habilitar los créditos gratuitos. Todavía
+  no se ha verificado la generación ni la detección semántica con llamadas reales.
+- Para reanudar la prueba, ejecutar desde la raíz:
+  `nix develop -f shell.nix -c npm run agents:demo -w backend` y después
+  `nix develop -f shell.nix -c npm run agents:check-review -w backend`.
+  El segundo comando inserta la afirmación falsa de que todo puntero ocupa
+  128 bytes, conservando una cita literal, y exige que el Revisor identifique ese error.
+- El artefacto local se guarda en `/tmp/deskathon-agents/pointers.json`; contiene
+  respuestas del quiz y no debe exponerse al navegador. Los detalles están en
+  `backend/src/agents/README.md`.
+- `origin/main` incorpora el frontend del equipo. Antes de integrarlo en esta
+  rama, pedir confirmación al usuario. La inspección previa detectó cambios
+  concurrentes en `package-lock.json`; resolverlos conservando las dependencias
+  de ambos workspaces y comprobando el resultado con Nix. No descartar cambios
+  del frontend ni modificar la configuración global de Git.
