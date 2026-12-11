@@ -1,6 +1,6 @@
 import { gateway, type LanguageModel } from "ai";
 
-export const AGENT_MODEL = "openai/gpt-5.4-mini";
+export const AGENT_MODEL = "openai/gpt-5-mini";
 
 /** Inyectar un modelo solo para pruebas; en producción se usa AI Gateway. */
 export interface AgentOptions {

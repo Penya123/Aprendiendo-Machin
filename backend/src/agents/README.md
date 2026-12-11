@@ -29,7 +29,7 @@ const research = await investigarLeccion(input);
 ```
 
 Configurar `AI_GATEWAY_API_KEY` en el entorno del backend. Todas las llamadas usan
-`openai/gpt-5.4-mini` a través de AI Gateway. La búsqueda fuerza la herramienta
+`openai/gpt-5-mini` a través de AI Gateway. La búsqueda fuerza la herramienta
 `gateway.tools.parallelSearch()`. Se leen sus resultados nativos, nunca las URLs
 o citas de una respuesta escrita por el modelo. Una búsqueda vacía, sin fragmentos
 válidos o con error falla explícitamente.
