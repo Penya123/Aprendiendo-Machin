@@ -19,6 +19,10 @@ function setup(overrides: Partial<AppDeps> = {}) {
       fail: async (id) => void calls.failed.push(id),
     },
     units: { getForUser: async (id) => (id === unitReadyFixture.id ? unitReadyFixture : null) },
+    // Las rutas del quiz se prueban en quiz.test.ts.
+    attempts: { findQuiz: async () => null, loadAnswerKey: async () => [], save: async () => new Map() },
+    reinforcements: { request: async () => ({ views: [], toGenerate: [] }), fail: async () => {} },
+    events: { add: async () => {} },
     queue: { enqueue: async (job) => (calls.jobs.push(job), "run-1") },
     ...overrides,
   });

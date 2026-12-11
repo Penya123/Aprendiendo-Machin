@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 import { serve } from "@hono/node-server";
 import { loadConfig } from "./config";
+import { createAttemptRepository } from "./db/repositories/attempts";
 import { createCourseRepository } from "./db/repositories/courses";
 import { createEventRepository } from "./db/repositories/events";
 import { createReinforcementRepository } from "./db/repositories/reinforcements";
@@ -37,6 +38,9 @@ const deps: WorkflowDeps = {
 const app = createApp({
   courses,
   units,
+  attempts: createAttemptRepository(db),
+  reinforcements,
+  events,
   queue,
   verifyToken: createTokenVerifier(db),
   corsOrigins: config.CORS_ORIGIN,
