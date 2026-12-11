@@ -1,4 +1,4 @@
-import { generateUnit, planCourse, settleCourse, type WorkflowDeps as CourseWorkflowDeps } from "./generate-course";
+import { enqueueNextUnit, generateUnit, planCourse, settleCourse, type WorkflowDeps as CourseWorkflowDeps } from "./generate-course";
 import { generateReinforcement, type ReinforcementWorkflowDeps } from "./generate-reinforcement";
 import type { Job } from "./queue";
 
@@ -62,6 +62,7 @@ async function closeAsFailed(job: Job, deps: WorkflowDeps): Promise<void> {
     message: `No se pudo generar la lección ${unit.position}`,
   });
   await settleCourse(unit.courseId, deps);
+  await enqueueNextUnit(unit.courseId, deps);
 }
 
 async function announceRetry(job: Job, { units, reinforcements, events }: WorkflowDeps): Promise<void> {

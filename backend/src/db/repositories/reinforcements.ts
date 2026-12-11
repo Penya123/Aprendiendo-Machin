@@ -8,7 +8,6 @@ import type {
 } from "@deskathon/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unwrap } from "../supabase/admin";
-import { isReadable } from "./units";
 
 const PENDING = ["queued", "generating"];
 const VIEW_COLUMNS = "id, objective, status, title, content_markdown, exercise";
@@ -217,7 +216,8 @@ interface ReinforcementRow {
 }
 
 function toView(row: ReinforcementRow): ReinforcementView {
-  const readable = isReadable(row.status);
+  // Las prácticas en needs_review sí se muestran, con aviso.
+  const readable = row.status === "ready" || row.status === "needs_review";
   return {
     id: row.id,
     objective: row.objective,

@@ -83,6 +83,46 @@ const rejected = (extra: Partial<Review> = {}): Review => ({
   ...extra,
 });
 
+test("genera las lecciones de una en una y en orden", async (t) => {
+  let active = 0;
+  let maxActive = 0;
+  const order: string[] = [];
+  await runCourse(t, (mock) => ({
+    investigar: async (input) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      order.push(input.title);
+      try {
+        return await mock.investigar(input);
+      } finally {
+        active -= 1;
+      }
+    },
+    redactar: async (input) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return await mock.redactar(input);
+      } finally {
+        active -= 1;
+      }
+    },
+  }));
+  assert.equal(maxActive, 1);
+  assert.equal(order.length, 3);
+});
+
+test("una lección que falla del todo no detiene las siguientes", async (t) => {
+  const { units } = await runCourse(t, (mock) => ({
+    redactar: async (input) => {
+      if (input.title === "Qué es un puntero") throw new Error("modelo caído");
+      return mock.redactar(input);
+    },
+  }));
+  assert.deepEqual(units.map((unit) => unit.status), ["failed", "ready", "ready"]);
+});
+
 test("genera las tres lecciones y cierra el curso", async (t) => {
   const { course, units, events } = await runCourse(t);
   assert.equal(course.status, "ready");
@@ -128,21 +168,21 @@ test("si la búsqueda adicional falla, la corrección sigue con las fuentes que 
   assert.ok(events.includes("research: No se encontró más evidencia para la lección 1"));
 });
 
-test("las citas inválidas se corrigen una vez y, si persisten, queda en needs_review", async (t) => {
+test("las citas inválidas se corrigen dos veces y, si persisten, queda en needs_review", async (t) => {
   let calls = 0;
   const { course, units } = await runCourse(t, (mock) => ({
     redactar: async (input) => {
       const draft = await mock.redactar(input);
       if (input.title !== "Qué es un puntero") return draft;
       calls += 1;
-      if (calls === 2) assert.match(JSON.stringify(input.review), /S9/);
+      if (calls > 1) assert.match(JSON.stringify(input.review), /S9/);
       throw new LessonEvidenceError(
         [{ target: "citations", issue: "El marcador [S9] no tiene fuente", suggestion: "Quitarlo" }],
         draft,
       );
     },
   }));
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(course.status, "partial");
   assert.deepEqual(units.map((unit) => unit.status), ["needs_review", "ready", "ready"]);
   assert.match(JSON.stringify(units[0]!.content!.review), /S9/);

@@ -21,8 +21,8 @@ export interface WorkflowDeps {
   queue: JobQueue;
 }
 
-/** Rondas automáticas de corrección antes de dejar la unidad en needs_review. */
-const MAX_REVISIONS = 1;
+/** Rondas automáticas de corrección antes de dejar la unidad en needs_review (oculta al alumno). */
+const MAX_REVISIONS = 2;
 
 const isPending = (status: string) => status === "queued" || status === "generating";
 
@@ -48,11 +48,20 @@ export async function planCourse(courseId: string, deps: WorkflowDeps): Promise<
     await events.add({ courseId, agent: "system", step: "save", message: "Índice guardado" });
   }
 
-  // En orden: la primera lección entra primero a la cola.
-  for (const unit of await units.listByCourse(courseId)) {
-    if (isPending(unit.status)) await queue.enqueue({ type: "unit", unitId: unit.id });
-  }
+  // Una lección a la vez: cada unidad encola la siguiente al terminar (enqueueNextUnit).
+  // Así no se rebasa el límite de peticiones por minuto de AI Gateway.
+  const first = (await units.listByCourse(courseId)).find((unit) => isPending(unit.status));
+  if (first) await queue.enqueue({ type: "unit", unitId: first.id });
   await courses.settle(courseId); // por si ya estaban todas terminadas
+}
+
+/** Encola la siguiente lección pendiente del curso, en orden de posición. */
+export async function enqueueNextUnit(
+  courseId: string,
+  { units, queue }: Pick<WorkflowDeps, "units" | "queue">,
+): Promise<void> {
+  const next = (await units.listByCourse(courseId)).find((unit) => unit.status === "queued");
+  if (next) await queue.enqueue({ type: "unit", unitId: next.id });
 }
 
 /** Investiga, redacta, revisa y guarda una unidad. */
@@ -113,7 +122,8 @@ export async function generateUnit(unitId: string, deps: WorkflowDeps): Promise<
           ? `Lección ${unit.position} lista`
           : `Lección ${unit.position} guardada con observaciones pendientes`,
       );
-      return settleCourse(unit.courseId, deps);
+      await settleCourse(unit.courseId, deps);
+      return enqueueNextUnit(unit.courseId, deps);
     }
 
     await units.setRevisionRound(unitId, round + 1);

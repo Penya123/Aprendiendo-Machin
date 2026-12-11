@@ -3,8 +3,8 @@ import { callNumber } from "@/lib/call-number";
 import type { UnitSummary } from "@/lib/contracts";
 import { StatusBadge } from "./StatusBadge";
 
-/** Una lección se puede abrir en cuanto está lista (o lista con observaciones). */
-export const canOpenUnit = (unit: UnitSummary) => unit.status === "ready" || unit.status === "needs_review";
+/** Solo se abren las lecciones aprobadas por el Revisor; needs_review queda oculta. */
+export const canOpenUnit = (unit: UnitSummary) => unit.status === "ready";
 
 /**
  * Índice como guías de fichero: una ficha por lección con su pestaña escalonada (1 a la izquierda,

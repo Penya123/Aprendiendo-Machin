@@ -32,7 +32,8 @@ export interface UnitContent {
 
 const PENDING = ["queued", "generating"];
 /** Estados con contenido visible para el alumno. */
-export const isReadable = (status: UnitStatus) => status === "ready" || status === "needs_review";
+/** Solo se muestran las lecciones aprobadas: una en needs_review no pasó la revisión. */
+export const isReadable = (status: UnitStatus) => status === "ready";
 
 export function createUnitRepository(db: SupabaseClient) {
   const reinforcementRepository = createReinforcementRepository(db);
