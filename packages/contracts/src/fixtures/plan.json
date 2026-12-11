@@ -1,0 +1,18 @@
+{
+  "title": "Punteros en C desde cero",
+  "summary": "Tres lecciones para entender qué es un puntero, cómo acceder al valor al que apunta y cómo usarlo con funciones.",
+  "units": [
+    {
+      "title": "Qué es un puntero",
+      "objective": "Explicar qué guarda un puntero y obtener la dirección de una variable con &"
+    },
+    {
+      "title": "Leer y modificar con *",
+      "objective": "Usar el operador * para leer y modificar el valor al que apunta un puntero"
+    },
+    {
+      "title": "Punteros y funciones",
+      "objective": "Pasar punteros a una función para modificar variables de quien la llama"
+    }
+  ]
+}

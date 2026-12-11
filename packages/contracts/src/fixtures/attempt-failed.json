@@ -1,0 +1,42 @@
+{
+  "score": {
+    "correct": 2,
+    "total": 3
+  },
+  "results": [
+    {
+      "questionId": "00000005-0000-4000-8000-000000000001",
+      "selectedOptionId": "00000006-0000-4000-8000-000000000002",
+      "isCorrect": true,
+      "correctOptionId": "00000006-0000-4000-8000-000000000002",
+      "explanation": "Un puntero guarda una dirección de memoria, no una copia del valor.",
+      "failedObjective": null
+    },
+    {
+      "questionId": "00000005-0000-4000-8000-000000000002",
+      "selectedOptionId": "00000006-0000-4000-8000-00000000000b",
+      "isCorrect": false,
+      "correctOptionId": "00000006-0000-4000-8000-00000000000d",
+      "explanation": "El operador & colocado antes de una variable da su dirección.",
+      "failedObjective": "Obtener la dirección de una variable con &"
+    },
+    {
+      "questionId": "00000005-0000-4000-8000-000000000003",
+      "selectedOptionId": "00000006-0000-4000-8000-000000000015",
+      "isCorrect": true,
+      "correctOptionId": "00000006-0000-4000-8000-000000000015",
+      "explanation": "En una declaración, el * indica que p es un puntero. `int &p` no es C válido.",
+      "failedObjective": null
+    }
+  ],
+  "reinforcements": [
+    {
+      "id": "00000007-0000-4000-8000-000000000001",
+      "objective": "Obtener la dirección de una variable con &",
+      "status": "queued",
+      "title": null,
+      "contentMarkdown": null,
+      "exercise": null
+    }
+  ]
+}

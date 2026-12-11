@@ -200,16 +200,16 @@ El responsable de backend publica los tipos compartidos al arrancar en `packages
 | Ruta | Contrato mínimo | Responsable |
 | --- | --- | --- |
 | `POST /api/courses` | `{ topic }` → `202` con `{ courseId }`. | Backend |
-| `GET /api/courses/:courseId` | Título, estado del curso y lista ordenada de unidades con `id`, `title` y `status`. | Backend |
-| `GET /api/units/:unitId` | Lección, ejercicio, fuentes y preguntas con sus opciones (sin la respuesta correcta). Incluir la práctica de refuerzo del alumno si ya está disponible. | Backend, con el contrato de evaluación |
-| `POST /api/units/:unitId/quiz-attempts` | Selecciones por ID de pregunta → puntuación, objetivo fallado y estado de la práctica. | Evaluación |
+| `GET /api/courses/:courseId` | Título, estado del curso, lista ordenada de unidades con `id`, `title` y `status`, y `events` con la actividad de los agentes. | Backend |
+| `GET /api/units/:unitId` | Lección, ejercicio, fuentes y preguntas con sus opciones (sin la respuesta correcta). Incluir en `latestResult` la última respuesta del alumno a cada pregunta y en `reinforcements` sus prácticas con su estado. | Backend, con el contrato de evaluación |
+| `POST /api/units/:unitId/quiz-attempts` | `{ answers: [{ questionId, optionId }] }` → puntuación, resultado por pregunta con su objetivo fallado y `reinforcements` con el estado de cada práctica. | Evaluación |
 
 **Estados**
 
 - Unidades y prácticas de refuerzo: `queued`, `generating`, `ready`, `needs_review` y `failed`.
 - Cursos: `queued`, `generating`, `ready`, `partial` (alguna unidad quedó en `needs_review` o `failed`) y `failed`.
 
-Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
+Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`, entre otros; ver `packages/contracts/README.md`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
 
 ## Reparto para cuatro personas
 
@@ -244,3 +244,29 @@ Para retomar desde otro chat, deja en el PR o en el hilo del equipo **rama y úl
 Resultado terminado **30**, trabajo real de los agentes **25**, facilidad para el consumidor **20**, originalidad **15**, video y descripción **10**. La parte distintiva de la demo es el refuerzo que aparece dentro del curso a partir del error de un alumno. La entrega oficial pide repo público, video de hasta **2 minutos** visible sin cuenta y una descripción. El video y el código son los materiales que revisa el jurado. [Rúbrica y reglas oficiales](https://deskathon.deska.dev/en-vivo)
 
 **Bono Deska, después del recorrido principal.** Hasta **7 puntos** por el panel y **3 adicionales** por acciones para otros agentes. El panel puede importar un JSON de un curso exportado desde la web, mostrar las lecciones y ofrecer `consultarLeccion` sobre el contenido local. Deska exige que los paneles con permiso `agent` operen sin acceso a hosts externos. Para la entrega, mostrar el panel en el video y documentar la instalación en el README. [Reglas del bono](https://deskathon.deska.dev/en-vivo) · [Acciones y permisos del panel](https://www.deska.dev/docs/panel-mcp)
+
+## Estado actual y decisiones
+
+Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00, hora de Mazatlán.** Actualizar esta sección al integrar cada parte.
+
+| Parte | Estado |
+| --- | --- |
+| Monorepo con npm workspaces | Listo. `frontend/` y `backend/` todavía necesitan su `package.json`. |
+| `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
+| `backend/` | Sin código todavía. Sigue la API local con Hono y agentes simulados; después, los agentes reales y AWS. |
+| Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
+
+**Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos.
+
+- **Frontend:** agregar `"@deskathon/contracts": "*"` a las dependencias de `frontend/package.json` y `transpilePackages: ["@deskathon/contracts"]` en `next.config.ts`. Importar los datos de prueba desde `@deskathon/contracts/fixtures`.
+- **Evaluación:** con `attemptRequestFixture` y `answerKeyFixture`, la calificación debe producir los `score` y `results` de `attemptFailedFixture`.
+- **Agentes:** usar `planSchema`, `lessonSchema`, `reviewSchema` y `reinforcementSchema` como salidas estructuradas. No agregarles campos opcionales: usar `null`.
+
+**Decisiones que afectan a todos**
+
+- **Los cursos se crean solo con `POST /api/courses`.** La migración `0001` también permite insertarlos desde el navegador, pero esos cursos no entrarían a la cola y se quedarían en `queued`. Queda pendiente quitar ese permiso en una migración `0002`.
+- `GET /api/courses/:courseId` incluye `events` para mostrar la actividad real de los agentes.
+- `GET /api/units/:unitId` incluye `latestResult` para conservar el resultado del quiz al recargar.
+- Se puede contestar todo el quiz o solo algunas preguntas. Cada objetivo fallado genera su propia práctica, así que `reinforcements` es una lista.
+- `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
+- Los fragmentos de las fuentes en los fixtures son textos de ejemplo, no citas literales. No usarlos en la grabación.
