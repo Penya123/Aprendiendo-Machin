@@ -6,7 +6,9 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "typecheck": "tsc --noEmit -p src/agents/tsconfig.json",
-    "test": "tsx --test src/agents/test/*.test.ts"
+    "test": "tsx --test src/agents/test/*.test.ts",
+    "agents:demo": "node --env-file-if-exists=.env --import tsx src/agents/examples/pointers.ts",
+    "agents:check-review": "node --env-file-if-exists=.env --import tsx src/agents/examples/unsupported-claim.ts"
   },
   "dependencies": {
     "@deskathon/contracts": "*",

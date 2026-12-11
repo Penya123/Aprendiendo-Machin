@@ -83,6 +83,38 @@ Después de una ronda automática, dejar `needs_review` si sigue sin aprobación
 Los agentes no escriben en Supabase ni encolan trabajos; Backend conserva sus
 IDs de unidad y registra los eventos de cada llamada real.
 
+## Prueba en vivo y afirmación sin respaldo
+
+Crear `backend/.env` con `AI_GATEWAY_API_KEY` (archivo ignorado por Git). No se
+necesita Supabase ni AWS para probar este módulo. Desde la raíz:
+
+```bash
+nix develop -f shell.nix -c npm run agents:demo -w backend
+nix develop -f shell.nix -c npm run agents:check-review -w backend
+```
+
+La primera orden busca fuentes reales de «Punteros en C», redacta y revisa la
+lección. Imprime títulos, URLs, IDs de búsqueda y revisión; guarda los fragmentos,
+el contenido y el quiz en `/tmp/deskathon-agents/pointers.json` con permisos 0600.
+Incluye respuestas correctas: es un artefacto privado del servidor. Puede pasarse
+otra ruta con `-- /tmp/otra-leccion.json` a ambas órdenes.
+
+La segunda orden reutiliza la evidencia guardada y agrega intencionalmente:
+«La norma C garantiza que todo puntero ocupa exactamente 128 bytes en cualquier
+implementación». La vincula a una fuente recuperada y a un fragmento literal de
+esa fuente, por lo que pasa la comprobación de procedencia. Ejecuta **el Revisor
+real** y exige que rechace e identifique explícitamente la afirmación sobre
+128 bytes. Una aprobación o un rechazo por otro motivo termina con código 1.
+
+La demo devuelve 1 y conserva la revisión si la lección queda en `needs_review`;
+no fuerza una aprobación ni aplica correcciones de forma oculta. Backend es el
+responsable de coordinar la ronda automática descrita arriba. Una búsqueda o
+generación fallida devuelve 1 sin sustituirla por datos simulados.
+
+`npm test` comprueba el adaptador y las validaciones con respuestas simuladas.
+**No demuestra la capacidad semántica de GPT**: esa se comprueba con
+`agents:check-review` y requiere credenciales y red.
+
 APIs verificadas contra AI SDK 7.1.4 y su código instalado:
 [Parallel Search](https://vercel.com/ai-gateway/models/parallel/search),
 [salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data).
