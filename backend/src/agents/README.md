@@ -8,12 +8,43 @@ Desde la raíz, todas las instalaciones y comprobaciones se ejecutan con Nix:
 ```bash
 nix develop -f shell.nix
 npm ci
+npm exec -w frontend -- next typegen
 npm run typecheck
 npm test
 ```
 
 El entorno proporciona Node.js 24 y npm. La API y el workflow del mismo workspace
 usan estas funciones desde `backend/src/workflows/agents.ts`.
+
+## Planificador
+
+```ts
+import { planearCurso } from "./agents/index";
+
+const plan = await planearCurso({
+  topic: "Punteros en C",
+  level: "beginner", // beginner | intermediate | advanced
+  lessonCount: 3,    // entero de 1 a 20
+});
+```
+
+Devuelve el `Plan` compartido con unidades ordenadas por prerrequisitos. Usa
+`planSchema`, el modelo y el límite de tiempo comunes. Valida el número exacto,
+los límites de títulos y objetivos y que no se repitan. Si la cantidad difiere,
+lanza `CoursePlanError` con `expected` y `actual`: no completa ni trunca el plan.
+El workflow conserva su política de reintento y estado `failed` al agotarlos.
+
+`AGENTS=real` conecta `createRealAgents().planear` con esta función. `AGENTS=mock`
+conserva el planificador simulado y no necesita credenciales. Para probar los dos
+temas de la demo con el modelo real, sin Supabase ni AWS:
+
+```bash
+nix develop -f shell.nix -c npm run agents:plans -w backend
+```
+
+Imprime los objetivos para revisar su pertinencia y guarda planes, modelo y tiempos
+por tema en `/tmp/deskathon-agents/plans.json` (0600). Usa la clave del servidor
+en `backend/.env`; una llamada fallida sale con código 1 sin sustituirla por un mock.
 
 ## Investigación
 

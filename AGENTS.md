@@ -273,7 +273,7 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
 | `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
-| `backend/` · agentes reales | Investigar, redactar y revisar están listos y conectados al workflow. **Faltan planear el curso y generar el refuerzo.** Con `AGENTS=real` el plan sigue siendo simulado. |
+| `backend/` · agentes reales | Planear, investigar, redactar y revisar están conectados al workflow. `AGENTS=real` usa el planificador real; `mock` conserva el simulado. Falta generar y revisar el refuerzo. |
 | AWS y despliegue automático de Vercel | Pendiente. El frontend está publicado en https://aprendiendo-frontend-pied.vercel.app en modo demo. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
@@ -308,7 +308,7 @@ La cola local vive en memoria. Al reiniciar, la API retoma los cursos que esa mi
 
 **Siguiente para cada rol**
 
-- **Agentes:** agregar la función que planea el curso y sustituir con ella `planear` en `createRealAgents()` (`backend/src/workflows/agents.ts`). Debe devolver `Plan` con exactamente `lessonCount` unidades; `title` admite hasta 300 caracteres y `objective` hasta 2000. Después, las funciones para redactar y revisar el refuerzo con `reinforcementSchema`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
+- **Agentes:** `planearCurso({ topic, level, lessonCount })` ya usa `planSchema` y se conecta a `createRealAgents().planear`. Si la cantidad difiere, lanza `CoursePlanError` (`expected`, `actual`) y el workflow puede reintentar. Siguen las funciones para redactar y revisar el refuerzo con `reinforcementSchema`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
 - **Evaluación:** crear `backend/src/http/routes/quiz-attempts.ts`. Aceptar intentos con la unidad en `ready` o `needs_review` (si no, `unit_not_ready`), comprobar que la unidad es del alumno y guardar el intento en un solo `insert`. Al repetir un error, reutilizar la fila de `reinforcements` y volver a generarla si estaba en `failed`.
 - **Frontend:** en `use-polled-resource.ts`, seguir sondeando tras un fallo de red o un 5xx; hoy una sola consulta fallida congela la pantalla. Cambiar `typecheck` a `next typegen && tsc --noEmit` para que funcione en un clon nuevo. El ejercicio y las explicaciones del quiz también pueden traer marcas `[S1]`, que hoy se ven como texto: enlazarlas u ocultarlas.
 

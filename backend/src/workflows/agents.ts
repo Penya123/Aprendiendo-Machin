@@ -1,26 +1,24 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { CourseLevel, Plan } from "@deskathon/contracts";
 import { planFixture } from "@deskathon/contracts/fixtures";
-import { investigarLeccion, redactarLeccion, revisarLeccion } from "../agents";
+import { investigarLeccion, planearCurso, redactarLeccion, revisarLeccion } from "../agents";
 
 /** Agentes que usa el workflow. Las firmas son las del módulo backend/src/agents. */
 export interface Agents {
   /** Debe devolver exactamente lessonCount unidades. */
-  planear(input: { topic: string; level: CourseLevel; lessonCount: number }): Promise<Plan>;
+  planear: typeof planearCurso;
   investigar: typeof investigarLeccion;
   redactar: typeof redactarLeccion;
   revisar: typeof revisarLeccion;
 }
 
-/** Búsqueda, redacción y revisión reales. */
+/** Planificación, búsqueda, redacción y revisión reales. */
 export function createRealAgents(): Agents {
   if (!process.env.AI_GATEWAY_API_KEY?.trim()) {
     throw new Error("AGENTS=real necesita AI_GATEWAY_API_KEY en backend/.env");
   }
   return {
-    // Provisional: backend/src/agents todavía no tiene una función para planear.
-    planear: createMockAgents().planear,
+    planear: planearCurso,
     investigar: investigarLeccion,
     redactar: redactarLeccion,
     revisar: revisarLeccion,

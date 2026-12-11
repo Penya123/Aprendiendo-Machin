@@ -1,4 +1,5 @@
 export { investigarLeccion } from "./researcher";
+export { planearCurso, CoursePlanError, type CoursePlanInput } from "./planner";
 export { redactarLeccion } from "./designer";
 export { revisarLeccion } from "./reviewer";
 export { LessonEvidenceError } from "./evidence";

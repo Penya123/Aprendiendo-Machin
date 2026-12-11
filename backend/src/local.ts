@@ -43,7 +43,7 @@ serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
   console.log(`API local en http://localhost:${port}`);
   console.log(
     config.AGENTS === "real"
-      ? "Agentes REALES (consumen AI Gateway); el plan del curso todavía es SIMULADO"
+      ? "Agentes REALES (consumen AI Gateway)"
       : "Agentes SIMULADOS; usa AGENTS=real en backend/.env para los reales",
   );
 });
