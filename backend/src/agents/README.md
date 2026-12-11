@@ -61,6 +61,28 @@ inválida lanza `LessonEvidenceError` con `corrections`. Esto verifica procedenc
 no la relación semántica entre afirmación y evidencia: esa tarea es del Revisor.
 Para corregir un borrador, pasar `previousLesson` y `review` junto a las fuentes.
 
+## Revisión e integración
+
+```ts
+import { revisarLeccion } from "./agents/index";
+const review = await revisarLeccion({ ...input, lesson, sources: research.sources });
+```
+
+Devuelve el `Review` compartido: `approved`, `needsMoreEvidence`,
+`missingEvidence` y `corrections` por ubicación. Compara también las afirmaciones
+del texto que no figuran en `citations`, el ejemplo, el ejercicio y el quiz.
+Las comprobaciones locales impiden aprobar citas inválidas aunque el modelo las
+apruebe. Una revisión contradictoria se convierte en rechazo.
+
+Backend debe guardar `review` en `units.review_notes`. Solo publicar el contenido
+cuando `approved=true`. Si `needsMoreEvidence=true`, volver a
+`investigarLeccion({ ...input, missingEvidence: review.missingEvidence })` y
+redactar con esas nuevas fuentes. Si basta corregir el contenido, volver a
+`redactarLeccion({ ...input, sources, previousLesson: lesson, review })`.
+Después de una ronda automática, dejar `needs_review` si sigue sin aprobación.
+Los agentes no escriben en Supabase ni encolan trabajos; Backend conserva sus
+IDs de unidad y registra los eventos de cada llamada real.
+
 APIs verificadas contra AI SDK 7.1.4 y su código instalado:
 [Parallel Search](https://vercel.com/ai-gateway/models/parallel/search),
 [salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data).
