@@ -1,0 +1,17 @@
+# Copiar a /etc/systemd/system/ y activar: sudo systemctl enable --now aprendiendo-backend
+[Unit]
+Description=Aprendiendo Machin - API y worker (backend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=admin
+WorkingDirectory=/home/admin/Aprendiendo-Machin/backend
+Environment=NODE_ENV=production
+ExecStart=/home/admin/.local/lib/node-v24.24.0-linux-x64/bin/node --env-file-if-exists=.env --import tsx src/local.ts
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
