@@ -299,8 +299,11 @@ en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
 - El Investigador fuerza `gateway.tools.parallelSearch()` y conserva títulos,
   URLs, fragmentos, consulta e IDs de búsqueda de la respuesta nativa. La app
   asigna los UUID y las refs `S1`, `S2`, etc.; Backend debe conservarlos al guardar.
-- El Diseñador usa `generateText` con `Output.object({ schema: lessonSchema })`.
-  Comprueba refs, marcadores y fragmentos literales. La lección incluye las
+- El Diseñador usa `generateText` con un esquema derivado de `lessonSchema`:
+  el modelo selecciona `sourceRef` y un `excerptId` permitido para esa fuente,
+  y la app copia el pasaje original a `excerpt` antes de validar `Lesson`.
+  Así se conservan citas literales sin pedir al modelo que transcriba los
+  fragmentos. Comprueba también los marcadores. La lección incluye las
   respuestas correctas del quiz y es exclusiva del servidor.
 - El Revisor compara las afirmaciones, el ejemplo, el ejercicio y el quiz contra
   los fragmentos. Devuelve `Review`; una revisión contradictoria o una cita
@@ -310,13 +313,13 @@ en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
   npm): `nix develop -f shell.nix`, seguido de `npm ci`,
   `npm exec -w frontend -- next typegen`, `npm run typecheck` y `npm test`.
   La generación de tipos de rutas es necesaria en una instalación nueva del frontend.
-  La última batería verificada contiene 13 pruebas de agentes y
+  La última batería verificada contiene 20 pruebas de agentes y
   6 de contratos, todas aprobadas con respuestas simuladas.
 - `backend/.env` contiene la credencial local; ya está ignorado por la regla
   `.env` y no está versionado. No imprimir ni agregar la clave a commits.
-- La prueba real se intentó con la credencial configurada, pero AI Gateway pidió
-  agregar una tarjeta en Vercel para habilitar los créditos gratuitos. Todavía
-  no se ha verificado la generación ni la detección semántica con llamadas reales.
+- La credencial configurada ya permite las llamadas reales de AI Gateway.
+  Se verificaron Parallel Search, generación y revisión con `openai/gpt-5-mini`,
+  incluida la detección de una afirmación sin respaldo. Ver el resultado al final.
 - Para reanudar la prueba, ejecutar desde la raíz:
   `nix develop -f shell.nix -c npm run agents:demo -w backend` y después
   `nix develop -f shell.nix -c npm run agents:check-review -w backend`.
@@ -334,3 +337,31 @@ en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
   `origin`, rama de origen `main` y estrategia merge (`rebase=false`). Así,
   `git pull origin` actualiza esta rama de trabajo. No modificar la configuración
   global de Git; futuros cambios concurrentes aún pueden requerir resolver conflictos.
+
+### Validación real de una lección de Punteros en C
+
+- `agents:demo` terminó con código 0, `status=ready`, `revisionRound=1` y
+  `review.approved=true`. La lección contiene un ejemplo, un ejercicio, dos
+  preguntas de quiz y siete citas, respaldadas por cinco fuentes de GNU.
+- Búsqueda de esa ejecución: `search_2efecd7be607422224efe7747f9b7d77`.
+  Las fuentes incluyen las secciones Pointer Dereference, Pointers, Pointers
+  and Arrays y Address of Data del GNU C Language Manual, además de The GNU C
+  Reference Manual. Los títulos, URLs y fragmentos completos están en el artefacto local.
+- `agents:check-review` terminó con código 0. El Revisor real devolvió
+  `approved=false` e identificó explícitamente como falsa y sin respaldo la
+  afirmación de que todos los punteros ocupan 128 bytes. El fragmento vinculado
+  era literal: el rechazo comprueba la relación semántica, además de la procedencia.
+- El ejemplo se compiló con GCC 16.2.0 y
+  `-std=c17 -Wall -Wextra -Werror -pedantic`. Su ejecución produjo
+  `antes: a = 5` y `después: a = 10`, como se esperaba.
+- Artefactos locales privados (no versionar):
+  `/tmp/deskathon-agents/pointers.json`,
+  `/tmp/deskathon-agents/pointers-unsupported-review.json`,
+  `/tmp/deskathon-agents/pointers-example.c` y
+  `/tmp/deskathon-agents/pointers-example-check.json`.
+- El ejemplo ahora guarda resultados al completar cada paso y aplica como
+  máximo una ronda de corrección. Si falta evidencia, `mergeResearch` conserva
+  las fuentes originales, sus UUID y refs, deduplica URLs y agrega los nuevos
+  fragmentos. Backend debe usar la misma política al integrarlo con la cola y Supabase.
+- Una ejecución aprobada no obliga al modelo a aprobar las siguientes:
+  si la revisión sigue fallando tras la ronda permitida, se conserva `needs_review`.

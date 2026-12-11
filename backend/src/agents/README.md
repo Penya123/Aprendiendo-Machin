@@ -130,6 +130,24 @@ la cola. Una llamada fallida devuelve 1 sin sustituirla por datos simulados.
 **No demuestra la capacidad semántica de GPT**: esa se comprueba con
 `agents:check-review` y requiere credenciales y red.
 
+## Validación real registrada
+
+Ambos comandos se ejecutaron con `openai/gpt-5-mini` y terminaron con código 0.
+La demo generó una lección `ready` tras una ronda de corrección: cinco fuentes
+de GNU, siete citas y dos preguntas. La búsqueda fue
+`search_2efecd7be607422224efe7747f9b7d77`.
+
+El caso negativo fue rechazado por el Revisor, que identificó explícitamente la
+afirmación falsa sobre 128 bytes. El resultado está en el informe local descrito arriba.
+El ejemplo C se compiló con GCC 16.2.0 y
+`-std=c17 -Wall -Wextra -Werror -pedantic`; produjo `antes: a = 5` y
+`después: a = 10`. El informe está en
+`/tmp/deskathon-agents/pointers-example-check.json`.
+
+También pasaron TypeScript en los tres workspaces y las 26 pruebas (20 de
+agentes y 6 de contratos). Los resultados de una generación nueva pueden variar;
+se mantiene el límite de una ronda y el estado `needs_review` si no se aprueba.
+
 APIs verificadas contra AI SDK 7.1.4 y su código instalado:
 [Parallel Search](https://vercel.com/ai-gateway/models/parallel/search),
 [salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data).
