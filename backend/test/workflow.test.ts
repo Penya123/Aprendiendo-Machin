@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import type { CourseStatus, Review, UnitStatus } from "@deskathon/contracts";
-import { LessonEvidenceError } from "../src/agents";
+import { CoursePlanError, LessonEvidenceError } from "../src/agents";
 import { finalStatus } from "../src/db/repositories/courses";
 import type { UnitContent } from "../src/db/repositories/units";
 import { createMockAgents, type Agents } from "../src/workflows/agents";
@@ -168,4 +168,18 @@ test("si el plan falla o no trae las lecciones pedidas, el curso queda en failed
   }));
   assert.equal(course.status, "failed");
   assert.equal(units.length, 0);
+});
+
+test("el workflow reintenta CoursePlanError y cierra sin guardar un plan incompleto", async (t) => {
+  let calls = 0;
+  const { course, units, events } = await runCourse(t, () => ({
+    planear: async ({ lessonCount }) => {
+      calls += 1;
+      throw new CoursePlanError(lessonCount, lessonCount - 1);
+    },
+  }));
+  assert.equal(calls, 2);
+  assert.equal(course.status, "failed");
+  assert.equal(units.length, 0);
+  assert.ok(events.includes("retry: Reintentando el plan del curso"));
 });

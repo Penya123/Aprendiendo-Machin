@@ -1,29 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { CourseLevel, Plan } from "@deskathon/contracts";
 import { planFixture } from "@deskathon/contracts/fixtures";
-import { investigarLeccion, redactarLeccion, revisarLeccion } from "../agents";
+import { generarRefuerzo, investigarLeccion, planearCurso, redactarLeccion, revisarLeccion } from "../agents";
 
 /** Agentes que usa el workflow. Las firmas son las del módulo backend/src/agents. */
 export interface Agents {
   /** Debe devolver exactamente lessonCount unidades. */
-  planear(input: { topic: string; level: CourseLevel; lessonCount: number }): Promise<Plan>;
+  planear: typeof planearCurso;
   investigar: typeof investigarLeccion;
   redactar: typeof redactarLeccion;
   revisar: typeof revisarLeccion;
+  reforzar: typeof generarRefuerzo;
 }
 
-/** Búsqueda, redacción y revisión reales. */
+/** Planificación, búsqueda, redacción y revisión reales. */
 export function createRealAgents(): Agents {
   if (!process.env.AI_GATEWAY_API_KEY?.trim()) {
     throw new Error("AGENTS=real necesita AI_GATEWAY_API_KEY en backend/.env");
   }
   return {
-    // Provisional: backend/src/agents todavía no tiene una función para planear.
-    planear: createMockAgents().planear,
+    planear: planearCurso,
     investigar: investigarLeccion,
     redactar: redactarLeccion,
     revisar: revisarLeccion,
+    reforzar: generarRefuerzo,
   };
 }
 
@@ -104,6 +104,18 @@ export function createMockAgents({ delayMs = 1200 } = {}): Agents {
     async revisar() {
       await sleep(delayMs);
       return { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] };
+    },
+
+    async reforzar({ failedObjective, selectedOption }) {
+      await sleep(delayMs);
+      return {
+        reinforcement: {
+          title: `[Simulada] Práctica: ${failedObjective}`,
+          contentMarkdown: `*Contenido simulado.* Repasa ${failedObjective}. Elegiste: ${selectedOption}.`,
+          exercise: { prompt: `Explica: ${failedObjective}.`, hints: ["Relee la lección."], solution: "Solución simulada." },
+        },
+        review: { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] },
+      };
     },
   };
 }

@@ -273,7 +273,7 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Modo claro/oscuro: sigue al sistema y tiene un interruptor en el encabezado. |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
 | `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
-| `backend/` · agentes reales | Investigar, redactar y revisar están listos y conectados al workflow. **Faltan planear el curso y generar el refuerzo.** Con `AGENTS=real` el plan sigue siendo simulado. |
+| `backend/` · agentes reales | Planear, investigar, redactar y revisar están conectados al workflow. `AGENTS=real` usa el planificador real; `mock` conserva el simulado. El refuerzo y su revisión están exportados y disponibles en `agents.reforzar`; Evaluación conecta su ruta y guardado. |
 | AWS y despliegue automático de Vercel | Pendiente. El frontend está publicado en https://aprendiendo-frontend-pied.vercel.app en modo demo. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
@@ -308,7 +308,7 @@ La cola local vive en memoria. Al reiniciar, la API retoma los cursos que esa mi
 
 **Siguiente para cada rol**
 
-- **Agentes:** agregar la función que planea el curso y sustituir con ella `planear` en `createRealAgents()` (`backend/src/workflows/agents.ts`). Debe devolver `Plan` con exactamente `lessonCount` unidades; `title` admite hasta 300 caracteres y `objective` hasta 2000. Después, las funciones para redactar y revisar el refuerzo con `reinforcementSchema`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
+- **Agentes:** `planearCurso({ topic, level, lessonCount })` ya usa `planSchema` y se conecta a `createRealAgents().planear`. Si la cantidad difiere, lanza `CoursePlanError` (`expected`, `actual`) y el workflow puede reintentar. `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo` reutilizan los contratos compartidos; la firma y ejemplos están en `backend/src/agents/README.md`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
 - **Evaluación:** crear `backend/src/http/routes/quiz-attempts.ts`. Aceptar intentos con la unidad en `ready` o `needs_review` (si no, `unit_not_ready`), comprobar que la unidad es del alumno y guardar el intento en un solo `insert`. Al repetir un error, reutilizar la fila de `reinforcements` y volver a generarla si estaba en `failed`.
 - **Frontend:** en `use-polled-resource.ts`, seguir sondeando tras un fallo de red o un 5xx; hoy una sola consulta fallida congela la pantalla. Hecho: `typecheck` ya es `next typegen && tsc --noEmit` y las marcas `[S1]` de ejercicios, quiz y refuerzo se enlazan o se ocultan.
 
@@ -398,3 +398,52 @@ en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
 - Para el worker de AWS: cada llamada admite 120 s y un reintento, y una unidad con
   corrección hace hasta seis llamadas. El peor caso supera los 15 minutos de Lambda,
   así que el worker debe pasar un `abortSignal` con un límite total.
+
+### Planificador y práctica de refuerzo integrables
+
+- Rama: `feat/agents-plan-reinforcement`, creada desde `origin/main` en `7e73e07`,
+  con el árbol limpio. Los commits son locales; el usuario se encarga del push.
+- `planearCurso({ topic, level, lessonCount })` devuelve el `Plan` compartido con
+  exactamente el número pedido (1–20), títulos distintos y objetivos específicos
+  ordenados por prerrequisitos. Se valida también que cada unidad se pueda entregar
+  a los agentes de lecciones. `CoursePlanError` expone `expected` y `actual` si la
+  cantidad es incorrecta. El workflow reintenta y termina en `failed` al agotar intentos.
+- `createRealAgents().planear` ya llama al planificador real con `AGENTS=real`.
+  El modo `mock` continúa disponible para pruebas sin claves ni red.
+- Nuevas exportaciones: `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo`,
+  con `ReinforcementInput` y `ReinforcementResult`. La firma recibe
+  `failedObjective`, `selectedOption` (texto), `approvedLesson` (Markdown,
+  ejemplo y ejercicio) y `sources` (`Source[]` de la misma unidad). No requiere
+  respuestas del quiz ni metadatos de búsqueda. Evaluación carga y verifica esa
+  información en el servidor; no se acepta la lección del navegador como evidencia.
+- `generarRefuerzo` hace una redacción y una revisión, y devuelve
+  `{ reinforcement, review }`, incluidos borradores rechazados y correcciones.
+  Está conectado como `createRealAgents().reforzar`; el mock tiene su equivalente
+  explícitamente simulado. No califica, guarda intentos ni modifica la ruta del quiz.
+- El Revisor comprueba el objetivo, la confusión, la solución y el respaldo en
+  la lección o sus fragmentos. Reutiliza `reviewSchema` y la protección contra
+  aprobaciones contradictorias. `target=lesson` señala título/contenido del refuerzo;
+  `exercise` señala enunciado, pistas o solución; `citations` señala fuentes.
+- Evaluación conecta la ruta, la cola y la persistencia, y aplica la ronda de
+  corrección antes de `needs_review` si hace falta. La firma, el ejemplo completo
+  de entrada/salida sintético y el manejo de rechazos están en
+  `backend/src/agents/README.md` y `examples/reinforcement-fixture.ts` dentro del módulo.
+- Validación real con `openai/gpt-5-mini`: `agents:plans` devolvió tres unidades
+  pertinentes para cada tema. Punteros en C: 6814 ms (tipos/declaración → & y * →
+  arrays); Probabilidad condicional: 5653 ms (definición → probabilidad total y
+  Bayes → independencia y procesos secuenciales). Los objetivos se inspeccionaron.
+- `agents:reinforcement` reutilizó la lección aprobada y sus cinco fuentes reales
+  de GNU. Generación y revisión aprobada: 18401 ms. Revisión del caso negativo:
+  8735 ms; rechazó e identificó explícitamente la afirmación sin respaldo sobre
+  punteros de 128 bytes, aunque usaba una ref real. La solución C se compiló con
+  GCC 16.2.0 y `-std=c17 -Wall -Wextra -Werror -pedantic`; imprimió
+  `antes: n = 7` y `después: n = 21`.
+- Artefactos privados (0600), fuera de Git: `/tmp/deskathon-agents/plans.json`,
+  `/tmp/deskathon-agents/reinforcement.json` y
+  `/tmp/deskathon-agents/reinforcement-example-check.json`. Los comandos nuevos son
+  `nix develop -f shell.nix -c npm run agents:plans -w backend` y
+  `nix develop -f shell.nix -c npm run agents:reinforcement -w backend`.
+  En un clon nuevo, generar primero la lección con `agents:demo` para el segundo.
+- Pasaron el typecheck de los tres workspaces y 53 pruebas (33 de agentes,
+  14 de integración/backend y 6 de contratos), tras `npm ci` y
+  `npm exec -w frontend -- next typegen` dentro de `shell.nix`.

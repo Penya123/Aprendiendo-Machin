@@ -1,6 +1,6 @@
 # Agentes e investigación
 
-Módulo exclusivo del servidor. Reutiliza `Lesson`, `Review`, `Source` y los esquemas
+Módulo exclusivo del servidor. Reutiliza `Plan`, `Lesson`, `Review`, `Reinforcement`, `Source` y los esquemas
 de `@deskathon/contracts`; no modifica los contratos de la API.
 
 Desde la raíz, todas las instalaciones y comprobaciones se ejecutan con Nix:
@@ -8,12 +8,43 @@ Desde la raíz, todas las instalaciones y comprobaciones se ejecutan con Nix:
 ```bash
 nix develop -f shell.nix
 npm ci
+npm exec -w frontend -- next typegen
 npm run typecheck
 npm test
 ```
 
 El entorno proporciona Node.js 24 y npm. La API y el workflow del mismo workspace
 usan estas funciones desde `backend/src/workflows/agents.ts`.
+
+## Planificador
+
+```ts
+import { planearCurso } from "./agents/index";
+
+const plan = await planearCurso({
+  topic: "Punteros en C",
+  level: "beginner", // beginner | intermediate | advanced
+  lessonCount: 3,    // entero de 1 a 20
+});
+```
+
+Devuelve el `Plan` compartido con unidades ordenadas por prerrequisitos. Usa
+`planSchema`, el modelo y el límite de tiempo comunes. Valida el número exacto,
+los límites de títulos y objetivos y que no se repitan. Si la cantidad difiere,
+lanza `CoursePlanError` con `expected` y `actual`: no completa ni trunca el plan.
+El workflow conserva su política de reintento y estado `failed` al agotarlos.
+
+`AGENTS=real` conecta `createRealAgents().planear` con esta función. `AGENTS=mock`
+conserva el planificador simulado y no necesita credenciales. Para probar los dos
+temas de la demo con el modelo real, sin Supabase ni AWS:
+
+```bash
+nix develop -f shell.nix -c npm run agents:plans -w backend
+```
+
+Imprime los objetivos para revisar su pertinencia y guarda planes, modelo y tiempos
+por tema en `/tmp/deskathon-agents/plans.json` (0600). Usa la clave del servidor
+en `backend/.env`; una llamada fallida sale con código 1 sin sustituirla por un mock.
 
 ## Investigación
 
@@ -92,6 +123,87 @@ Después de una ronda automática, dejar `needs_review` si sigue sin aprobación
 Los agentes no escriben en Supabase ni encolan trabajos; Backend conserva sus
 IDs de unidad y registra los eventos de cada llamada real.
 
+## Refuerzo: firma para Evaluación
+
+```ts
+import {
+  generarRefuerzo, redactarRefuerzo, revisarRefuerzo,
+  type ReinforcementInput, type ReinforcementResult,
+} from "./agents/index";
+
+// generarRefuerzo(input: ReinforcementInput, options?: AgentOptions)
+//   => Promise<ReinforcementResult>
+const input: ReinforcementInput = {
+  failedObjective: "Distinguir la dirección de un entero de su valor apuntado.",
+  selectedOption: "*x obtiene la dirección del entero x; &x lee su valor.",
+  approvedLesson: {
+    lessonMarkdown: approvedLesson.lessonMarkdown,
+    exampleMarkdown: approvedLesson.exampleMarkdown,
+    exercise: approvedLesson.exercise,
+  },
+  sources, // Source[] de la misma lección, con ref y fragmentos; no exige query/retrievedAt.
+};
+const { reinforcement, review } = await generarRefuerzo(input);
+// Equivalente en la integración: createRealAgents().reforzar(input).
+// reinforcement: { title, contentMarkdown, exercise: { prompt, hints, solution } }
+// review: { approved, needsMoreEvidence, missingEvidence, corrections }
+```
+
+La entrada usa `Pick<Lesson, "lessonMarkdown" | "exampleMarkdown" | "exercise">`
+y `Source[]` compartidos. Pasar el **texto** de la opción elegida, no su UUID.
+Evaluación debe cargar del servidor la lección previamente aprobada y sus fuentes,
+comprobar que pertenecen al alumno y a la misma unidad y resolver la opción por ID.
+No tomar ese contenido del navegador. Los agentes no verifican propiedad ni consultan
+Supabase y no necesitan las claves de respuestas ni los distractores del quiz.
+
+Hay un ejemplo completo de entrada y salida, con evidencia **sintética**, en
+[`examples/reinforcement-fixture.ts`](examples/reinforcement-fixture.ts):
+`reinforcementInputExample` y `reinforcementOutputExample`. Sirve para conectar
+el consumidor sin credenciales; no representa una búsqueda ni una aprobación reales.
+
+`redactarRefuerzo` usa `reinforcementSchema`; `revisarRefuerzo` usa `reviewSchema`.
+El Revisor comprueba el objetivo, la confusión, la solución y todas las afirmaciones
+contra la lección y los fragmentos. Los marcadores ajenos y las aprobaciones
+contradictorias se rechazan también en código, usando la misma normalización que
+las lecciones. En `corrections`, `target=lesson` se refiere a título o
+`contentMarkdown`, `exercise` al enunciado/pistas/solución y `citations` a las fuentes.
+
+`generarRefuerzo` hace **una redacción y una revisión**, sin reintentos de contenido
+ocultos. Devuelve también la práctica rechazada y las correcciones para gestionarlas:
+
+- `review.approved=true`: el consumidor puede guardar el refuerzo como `ready`.
+- Si se rechaza: conservar `review` y la práctica; no tratarla como aprobada.
+  Si necesita evidencia, `missingEvidence` indica qué buscar. Si basta corregir,
+  llamar a `redactarRefuerzo({ ...input, previousReinforcement: reinforcement, review })`
+  y volver a `revisarRefuerzo({ ...input, reinforcement: corrected })`.
+- El coordinador de Evaluación aplica el límite de una ronda y decide el guardado
+  de `needs_review`. Los fallos técnicos lanzan un error para que el workflow los maneje.
+
+La ruta del quiz, la calificación, el guardado de intentos, la reutilización de filas
+y el encolado del refuerzo siguen siendo responsabilidad de Evaluación. La fábrica
+`createMockAgents().reforzar` devuelve una práctica marcada como simulada, sin red.
+Todas las funciones aceptan `AgentOptions` para pruebas y `abortSignal`; cada llamada
+tiene el límite común de 120 s y un reintento de transporte. El worker debe pasar su
+límite total a `reforzar(input, { abortSignal })`.
+
+Prueba real reproducible, sin Supabase ni AWS, con `AI_GATEWAY_API_KEY` en `backend/.env`:
+
+```bash
+# Solo si no existe aún una lección aprobada con fuentes reales:
+nix develop -f shell.nix -c npm run agents:demo -w backend
+nix develop -f shell.nix -c npm run agents:reinforcement -w backend
+```
+
+La prueba exige `status=ready` y `review.approved=true` en la lección guardada.
+Genera el refuerzo sobre `&` y `*`, exige su aprobación y luego agrega la afirmación
+sin respaldo sobre punteros de 128 bytes con una ref real. Exige que el Revisor
+rechace e identifique esa afirmación; un rechazo por otro motivo no pasa la prueba.
+Guarda entrada, salida, revisiones, modelo, IDs de búsqueda y tiempos en
+`/tmp/deskathon-agents/reinforcement.json` (0600). Acepta rutas alternativas:
+`npm run agents:reinforcement -w backend -- /tmp/leccion.json /tmp/refuerzo.json`.
+No publica el artefacto ni lo añade a Git. Si falla la revisión negativa, conserva
+el resultado positivo ya terminado y sale con código 1; no cambia a mock.
+
 ## Prueba en vivo y afirmación sin respaldo
 
 Crear `backend/.env` con `AI_GATEWAY_API_KEY` (archivo ignorado por Git). No se
@@ -151,3 +263,28 @@ se mantiene el límite de una ronda y el estado `needs_review` si no se aprueba.
 APIs verificadas contra AI SDK 7.1.4 y su código instalado:
 [Parallel Search](https://vercel.com/ai-gateway/models/parallel/search),
 [salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data).
+
+### Plan y refuerzo: validación real
+
+Las pruebas nuevas se ejecutaron con la credencial del backend y
+`openai/gpt-5-mini`, sin sustituir las llamadas por respuestas simuladas:
+
+| Flujo | Tiempo | Resultado observado |
+| --- | --- | --- |
+| Plan: Punteros en C | 6814 ms | Tres unidades: declaración/tipos, & y *, acceso a arrays. |
+| Plan: Probabilidad condicional | 5653 ms | Tres unidades: definición, probabilidad total/Bayes, independencia/procesos secuenciales. |
+| Generar y revisar refuerzo | 18401 ms | Aprobado; explicación y práctica sobre dirección frente a valor. |
+| Revisar refuerzo con afirmación sin respaldo | 8735 ms | Rechazo que identifica explícitamente la afirmación de 128 bytes. |
+
+Se inspeccionaron los objetivos de ambos planes para comprobar su relación con
+el tema y su progresión. El refuerzo reutilizó la lección y las cinco fuentes
+reales de GNU descritas arriba; no hizo una búsqueda nueva. La solución C se
+compiló con GCC 16.2.0 y `-std=c17 -Wall -Wextra -Werror -pedantic` y ejecutó
+la modificación del entero de 7 a 21. Informe privado:
+`/tmp/deskathon-agents/reinforcement-example-check.json`.
+
+Pasaron `npm run typecheck` en los tres workspaces y `npm test`: 53 pruebas
+(33 de agentes, 14 de backend/integración y 6 de contratos). Las pruebas sin red
+validan contratos, entradas, correcciones, procedencia y conexión con el workflow;
+la detección semántica se verificó con el comando real del refuerzo.
+Los tiempos y aprobaciones de una llamada nueva pueden variar.
