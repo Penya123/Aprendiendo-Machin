@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 /*
- * Sistema de diseño · «gabinete de estudio».
- * Papel con grano, tinta casi negra, óxido para enlaces y acciones, ocre para rótulos,
- * esquinas rectas y numeración romana. Inspirado en el tono editorial del Deskathon.
+ * Sistema de diseño · «cuaderno de estudio».
+ * Pensado para leer a diario: fondo frío y tranquilo, tinta pizarra, verde pizarra para
+ * acciones y enlaces, y un amarillo de marcatextos como único gesto llamativo (citas,
+ * objetivo de la lección y resultado del quiz). Atkinson Hyperlegible para la interfaz,
+ * Literata para leer.
  *
  * Tema: claro por defecto. El interruptor del encabezado (ThemeToggle) activa el oscuro
  * con data-color-scheme="dark" en <html>; los colores usan light-dark() y siguen color-scheme.
@@ -15,49 +17,37 @@
     color-scheme: dark;
   }
 
-  /* Papel y tinta */
-  --paper: light-dark(#e9e6db, #0f0f0e);
-  --surface: light-dark(#f8f6ef, #171715);
-  --surface-muted: light-dark(#f0ede3, #1e1d1b);
-  --ink: light-dark(#171a1c, #ebe7dc);
-  --ink-muted: light-dark(#53575a, #a8a397);
-  --line: light-dark(#d3cec1, #2d2c29);
-  --line-strong: light-dark(#8f897c, #5a574f);
+  /* Fondo y tinta */
+  --paper: light-dark(#f2f4f2, #131817);
+  --surface: light-dark(#ffffff, #1a201f);
+  --surface-muted: light-dark(#e9edeb, #222a28);
+  --ink: light-dark(#1d2928, #e0e7e4);
+  --ink-muted: light-dark(#566563, #9eaca8);
+  --line: light-dark(#d9e0dd, #2b3533);
+  --line-strong: light-dark(#a9b6b2, #47534f);
 
-  /* Tinta sólida: botones principales */
-  --tinta: light-dark(#171a1c, #ebe7dc);
-  --tinta-ink: light-dark(#f2eee3, #121211);
+  /* Pizarra: acciones, enlaces y foco */
+  --brand: light-dark(#1f6259, #7fc9ba);
+  --brand-hover: light-dark(#164a43, #a2dccf);
+  --brand-ink: light-dark(#ffffff, #0f1a18);
+  --brand-soft: light-dark(#1f62591a, #7fc9ba1f);
 
-  /* Marca: óxido (enlaces, foco, acciones) + ocre (rótulos, refuerzo) */
-  --brand: light-dark(#9c2a1c, #f0895f);
-  --brand-hover: light-dark(#771f14, #f6a582);
-  --brand-ink: light-dark(#f8f6ef, #121211);
-  --brand-soft: light-dark(#9c2a1c14, #f0895f1f);
-  --accent: light-dark(#74540c, #e8b84a);
-  --accent-soft: light-dark(#e8b84a2e, #e8b84a1a);
+  /* Marcatextos: citas, objetivo, resultado y refuerzo */
+  --marker: light-dark(#f4dc5c, #d9bf45);
+  --marker-soft: light-dark(#f4dc5c8c, #d9bf4540);
+  --marker-ink: light-dark(#6b5600, #e8d277);
 
   /* Estados (siempre acompañados de texto o icono) */
-  --success: light-dark(#2f5a38, #8fc495);
-  --success-soft: light-dark(#3d6b471a, #8fc4951c);
-  --danger: light-dark(#a8201a, #f58b84);
-  --danger-soft: light-dark(#b423181a, #f871711f);
-  --warning: light-dark(#74540c, #e8b84a);
-  --warning-soft: light-dark(#e8b84a2e, #e8b84a1a);
+  --success: light-dark(#2d7040, #8fcf9c);
+  --success-soft: light-dark(#2d70401a, #8fcf9c1c);
+  --danger: light-dark(#b23a2a, #f2958a);
+  --danger-soft: light-dark(#b23a2a14, #f2958a1c);
+  --warning: light-dark(#86600a, #e6bd5a);
+  --warning-soft: light-dark(#e6bd5a33, #e6bd5a1a);
 
-  /* Bloques de código: siempre oscuros */
-  --code-bg: #171a1c;
-  --code-ink: #ebe7dc;
-
-  /* Sombra de tarjeta al pasar el cursor: anillo fino + caída larga */
-  --lift: 0 0 0 1px light-dark(#171a1c24, #ebe7dc2e), 0 2px 4px light-dark(#171a1c0f, #0000004d),
-    0 30px 54px -30px light-dark(#171a1c80, #000000b3);
-
-  /* Grano de papel (ruido SVG): oscuro sobre papel claro, claro sobre papel oscuro */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .1 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-
-  &[data-color-scheme="dark"] {
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .93 0 0 0 0 .88 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  }
+  /* Bloques de código: siempre oscuros, del tono de la pizarra */
+  --code-bg: #1b2726;
+  --code-ink: #e3ebe8;
 
   accent-color: var(--brand);
   scrollbar-color: var(--line-strong) var(--paper);
@@ -71,14 +61,13 @@
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-  --color-tinta: var(--tinta);
-  --color-tinta-ink: var(--tinta-ink);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
+  --color-marker: var(--marker);
+  --color-marker-soft: var(--marker-soft);
+  --color-marker-ink: var(--marker-ink);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
@@ -86,19 +75,15 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
 
-  --font-sans: var(--font-host-grotesk), "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
-  --font-gothic: var(--font-jacquard), var(--font-newsreader), serif;
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-serif: var(--font-literata), "Iowan Old Style", Georgia, serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
-  /* Esquinas rectas: casi sin redondeo (rounded-full se mantiene para puntos y spinners) */
-  --radius-sm: 1px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 3px;
-  --radius-2xl: 3px;
-
-  --shadow-lift: var(--lift);
+  /* Radios por jerarquía: controles 6px, paneles 10px */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
 }
 
 /* Base */
@@ -108,9 +93,10 @@ html {
 }
 
 body {
-  background: var(--grain) var(--paper);
+  background: var(--paper);
   color: var(--ink);
-  line-height: 1.5;
+  font-size: 1.0625rem;
+  line-height: 1.55;
   text-align: start;
   overflow-wrap: break-word;
 }
@@ -128,7 +114,7 @@ blockquote {
 }
 
 ::selection {
-  background: var(--brand-soft);
+  background: var(--marker-soft);
   color: var(--ink);
 }
 
@@ -150,7 +136,7 @@ blockquote {
   white-space: nowrap !important;
 }
 
-/* ───────── Interruptor de tema: muestra solo la acción disponible ───────── */
+/* Interruptor de tema: muestra solo la acción disponible */
 .theme-toggle__to-light,
 :root[data-color-scheme="dark"] .theme-toggle__to-dark {
   display: none;
@@ -161,191 +147,140 @@ blockquote {
 
 /* Clases de componente en su capa: las utilidades de Tailwind pueden ajustarlas. */
 @layer components {
-  /* ───────── Piezas del estilo editorial ───────── */
+  /* Titulares en Literata con tamaño óptico */
+  .heading {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    font-optical-sizing: auto;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
 
-  /* Rótulo: etiqueta pequeña en mono, mayúsculas y espaciada («LECCIÓN II DE III») */
-  .rotulo {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  /* Dato secundario: texto pequeño atenuado, en minúsculas normales */
+  .meta {
+    font-size: 0.875rem;
+    line-height: 1.4;
     color: var(--ink-muted);
   }
 
-  /* Separador ◆ entre piezas de un rótulo */
-  .rombo::before {
-    content: "◆";
-    display: inline-block;
-    margin-inline: 0.6em;
-    font-size: 0.7em;
-    vertical-align: 0.12em;
-    color: var(--brand);
-  }
-
-  /* Titular: serif de exhibición, interlineado cerrado y tracking negativo */
-  .titular {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    line-height: 1;
-    letter-spacing: -0.025em;
-    font-optical-sizing: auto;
-  }
-
-  /* Número romano o inicial gótica */
-  .gotica {
-    font-family: var(--font-gothic);
-    font-weight: 400;
-    letter-spacing: 0;
-    line-height: 0.8;
-  }
-
-  /* Tarjeta de papel: superficie clara, filo fino, sombra larga al pasar el cursor */
-  .hoja {
+  /* Panel: superficie blanca con filo; sin sombra */
+  .panel {
     background: var(--surface);
     border: 1px solid var(--line);
-  }
-  a.hoja {
-    transition:
-      box-shadow 0.2s,
-      border-color 0.2s;
-  }
-  a.hoja:hover {
-    border-color: transparent;
-    box-shadow: var(--lift);
+    border-radius: var(--radius-lg);
   }
 
-  /* Botones: rectos, grotesca en negrita; la flecha avanza al pasar el cursor */
+  /* Botones */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.6rem;
-    min-block-size: 3rem;
-    padding: 0 1.35rem;
+    gap: 0.55rem;
+    min-block-size: 2.875rem;
+    padding: 0 1.25rem;
     border: 1px solid transparent;
+    border-radius: var(--radius-md);
     font-family: var(--font-sans);
     font-weight: 700;
     font-size: 1rem;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    line-height: 1.15;
     text-decoration: none;
     transition:
       background-color 0.15s,
       color 0.15s,
       border-color 0.15s;
 
-    & > svg:last-child:not(:first-child) {
-      transition: translate 0.2s;
-    }
-    &:hover > svg:last-child:not(:first-child) {
-      translate: 4px;
-    }
     &:disabled {
       cursor: progress;
+      opacity: 0.85;
     }
   }
   .btn-sm {
-    min-block-size: 2.5rem;
-    padding: 0 1rem;
+    min-block-size: 2.375rem;
+    padding: 0 0.9rem;
     font-size: 0.95rem;
   }
-  .btn-tinta {
-    background: var(--tinta);
-    color: var(--tinta-ink);
-    border-color: var(--tinta);
+  .btn-primary {
+    background: var(--brand);
+    color: var(--brand-ink);
 
     &:hover:not(:disabled) {
-      background: var(--brand);
-      border-color: var(--brand);
-      color: var(--brand-ink);
+      background: var(--brand-hover);
     }
   }
-  .btn-line {
-    background: transparent;
+  .btn-quiet {
+    background: var(--surface);
     color: var(--ink);
     border-color: var(--line-strong);
 
     &:hover:not(:disabled) {
-      border-color: var(--ink);
-      background: var(--surface);
+      border-color: var(--brand);
+      color: var(--brand);
     }
   }
 
-  /* Etiqueta mínima (sugerencias, filtros): filo de tinta que se rellena al pasar el cursor */
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-block-size: 2rem;
-    padding: 0 0.7rem;
-    border: 1px solid color-mix(in oklab, var(--ink) 75%, transparent);
-    background: var(--surface);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    font-weight: 700;
-    font-size: 0.8rem;
-    letter-spacing: -0.01em;
-    transition:
-      background-color 0.15s,
-      color 0.15s;
+  /* Enlace de texto */
+  .link {
+    color: var(--brand);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
 
     &:hover {
-      background: var(--tinta);
-      color: var(--tinta-ink);
+      color: var(--brand-hover);
+      text-decoration-thickness: 2px;
     }
   }
 
-  /* Franja superior con datos separados por ◆ */
-  .cinta {
-    background: light-dark(#171a1c, #1e1d1b);
-    color: light-dark(#f2eee3cc, #d9d4c8cc);
-    border-block-end: 1px solid light-dark(transparent, #2d2c29);
+  /*
+   * Marcatextos: trazo amarillo bajo el texto, como un resaltador sobre apuntes.
+   * Se usa en el objetivo de la lección; se dibuja una sola vez al cargar.
+   */
+  .marca {
+    background-image: linear-gradient(var(--marker-soft), var(--marker-soft));
+    background-repeat: no-repeat;
+    background-size: 100% 0.62em;
+    background-position: 0 88%;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding-inline: 0.15em;
   }
-
-  /* Regla doble de imprenta */
-  .regla {
-    border: 0;
-    border-block-start: 1px solid var(--line-strong);
-    box-shadow: 0 3px 0 -2px var(--line);
-    block-size: 4px;
-  }
-
-  /* Capitular gótica al inicio de la lección */
-  .capitular > p:first-of-type::first-letter {
-    float: inline-start;
-    font-family: var(--font-gothic);
-    font-weight: 400;
-    font-size: 4.4em;
-    line-height: 0.72;
-    margin: 0.06em 0.08em 0 0;
-    color: var(--brand);
+  @media (prefers-reduced-motion: no-preference) {
+    .marca-anim {
+      animation: marca-trazo 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) 0.25s both;
+    }
   }
 }
 
-/* ───────── Marca de cita [S1] enlazada a su fuente (lección, ejercicios, quiz, refuerzo) ───────── */
+@keyframes marca-trazo {
+  from {
+    background-size: 0% 0.62em;
+  }
+}
+
+/* Marca de cita [S1] enlazada a su fuente (lección, ejercicios, quiz, refuerzo) */
 a.cite-ref {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.68em;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0.02em;
-  vertical-align: 0.35em;
+  /* inline (no inline-block): la puntuación que sigue no puede saltar sola a otra línea */
+  display: inline;
+  font-family: var(--font-sans);
+  font-size: 0.72em;
+  font-weight: 700;
+  line-height: 1.35;
+  vertical-align: 0.3em;
   text-decoration: none;
-  color: var(--brand);
-  background: var(--brand-soft);
-  border: 1px solid transparent;
-  border-radius: 1px;
-  padding: 0 0.35em;
-  margin-inline: 0.1em;
+  color: var(--marker-ink);
+  background: var(--marker-soft);
+  border-radius: 3px;
+  padding: 0 0.32em;
+  margin-inline: 0.12em;
+  transition: background-color 0.15s;
 }
 a.cite-ref:hover {
-  border-color: var(--brand);
+  background: var(--marker);
+  color: #2b2300;
 }
 
-/* ───────── Formularios: feedback solo tras interacción (:user-invalid) ───────── */
+/* Formularios: feedback solo tras interacción (:user-invalid) */
 .field-input:user-invalid {
   border-color: var(--danger);
   background-color: var(--danger-soft);
@@ -364,7 +299,7 @@ fieldset:has(:user-invalid) {
   border-color: var(--danger);
 }
 
-/* ───────── Barra de progreso nativa con estilo propio ───────── */
+/* Barra de progreso nativa con estilo propio */
 progress.progress-bar {
   --progress-bar-radius: 1e5px;
   --progress-bar-indeterminate-size: 30%;
@@ -430,7 +365,7 @@ progress.progress-bar::-moz-progress-bar {
   }
 }
 
-/* ───────── Spinner sobre <progress> indeterminado ───────── */
+/* Spinner sobre <progress> indeterminado */
 @property --arc-start {
   syntax: "<angle>";
   inherits: false;
@@ -534,12 +469,12 @@ progress.loading-spinner:indeterminate {
   }
 }
 
-/* ───────── Contenido de lecciones (Markdown generado) ───────── */
+/* Contenido de lecciones (Markdown generado) */
 .prose-lesson {
   font-family: var(--font-serif);
-  font-size: 1.0625rem;
-  line-height: 1.7;
-  max-inline-size: 70ch;
+  font-size: 1.125rem;
+  line-height: 1.75;
+  max-inline-size: 68ch;
 
   & > * + * {
     margin-block-start: 1em;
@@ -549,13 +484,12 @@ progress.loading-spinner:indeterminate {
   & h3,
   & h4 {
     font-family: var(--font-serif);
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    margin-block-start: 1.8em;
+    font-weight: 600;
+    line-height: 1.25;
+    margin-block-start: 1.7em;
   }
   & h2 {
-    font-size: 1.6rem;
+    font-size: 1.45rem;
   }
   & h3 {
     font-size: 1.2rem;
@@ -576,7 +510,7 @@ progress.loading-spinner:indeterminate {
 
   & ul,
   & ol {
-    padding-inline-start: 1.5em;
+    padding-inline-start: 1.4em;
   }
   & ul {
     list-style: disc;
@@ -588,14 +522,13 @@ progress.loading-spinner:indeterminate {
     margin-block-start: 0.35em;
   }
   & li::marker {
-    color: var(--ink-muted);
+    color: var(--brand);
   }
 
   & blockquote {
-    border-inline-start: 2px solid var(--brand);
+    border-inline-start: 3px solid var(--line-strong);
     padding-inline-start: 1em;
     color: var(--ink-muted);
-    font-style: italic;
   }
 
   & strong {
@@ -604,22 +537,20 @@ progress.loading-spinner:indeterminate {
 
   & :not(pre) > code {
     font-family: var(--font-mono);
-    font-size: 0.88em;
+    font-size: 0.86em;
     background: var(--surface-muted);
-    border: 1px solid var(--line);
-    border-radius: 0.3em;
-    padding: 0.08em 0.35em;
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
   }
 
   & pre {
     color-scheme: dark;
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: 0.9rem;
     line-height: 1.6;
     background: var(--code-bg);
     color: var(--code-ink);
-    border-radius: 2px;
-    border-inline-start: 3px solid var(--brand);
+    border-radius: var(--radius-lg);
     padding: 1rem 1.15rem;
     overflow-x: auto;
     tab-size: 4;
@@ -637,14 +568,14 @@ progress.loading-spinner:indeterminate {
 .table-scroll {
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 
   & table {
     inline-size: 100%;
     border-collapse: collapse;
     font-family: var(--font-sans);
-    font-size: 0.92rem;
+    font-size: 0.95rem;
   }
   & th,
   & td {
@@ -655,11 +586,7 @@ progress.loading-spinner:indeterminate {
   }
   & th {
     background: var(--surface-muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-weight: 700;
     text-wrap: balance;
   }
   & tr:last-child td {

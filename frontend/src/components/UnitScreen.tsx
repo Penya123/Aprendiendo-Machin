@@ -4,14 +4,13 @@ import Link from "next/link";
 import { type ReactNode, use } from "react";
 import { api } from "@/lib/api-client";
 import type { CourseResponse, CreateQuizAttemptResponse, UnitResponse } from "@/lib/contracts";
-import { toRoman } from "@/lib/roman";
 import { isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
 import { CitationList } from "./CitationList";
 import { canOpenUnit } from "./CourseIndex";
 import { ErrorState } from "./ErrorState";
 import { ExerciseCard } from "./ExerciseCard";
-import { AlertIcon, ArrowLeftIcon, ArrowRightIcon } from "./Icons";
+import { AlertIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { QuizForm } from "./QuizForm";
 import { ReinforcementCard } from "./ReinforcementCard";
@@ -60,79 +59,73 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
     refresh();
   }
 
+  const sections = [
+    unit.lessonMarkdown && { id: "leccion", title: "Lección" },
+    unit.exampleMarkdown && { id: "ejemplo", title: "Ejemplo resuelto" },
+    unit.exercise && { id: "ejercicio", title: "Ejercicio" },
+    unit.citations.length > 0 && { id: "respaldo", title: "De dónde sale cada afirmación" },
+    unit.questions.length > 0 && { id: "quiz", title: "Quiz" },
+    unit.reinforcements.length > 0 && { id: "refuerzo", title: "Práctica de refuerzo" },
+  ].filter((x): x is { id: string; title: string } => Boolean(x));
+
   return (
     <>
-      <nav aria-label="Ruta de navegación" className="rotulo">
-        <ol className="flex flex-wrap items-center gap-1">
-          <li>
-            <Link href="/" className="hover:text-brand hover:underline">
-              Inicio
-            </Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li className="min-w-0 max-w-[40ch]">
-            <Link href={`/courses/${courseId}`} className="block truncate hover:text-brand hover:underline">
-              {course?.title ?? course?.topic ?? "Curso"}
-            </Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page">Lección {unit.position}</li>
-        </ol>
+      <nav aria-label="Ruta de navegación" className="meta">
+        <Link href={`/courses/${courseId}`} className="inline-flex max-w-full items-center gap-1 hover:text-brand">
+          <ChevronLeftIcon className="shrink-0" />
+          <span className="truncate">{course?.title ?? course?.topic ?? "Volver al curso"}</span>
+        </Link>
       </nav>
 
-      <header className="mt-8 grid max-w-4xl grid-cols-[auto_minmax(0,1fr)] gap-x-6">
-        <span aria-hidden="true" className="gotica row-span-2 hidden text-[clamp(4.5rem,3rem+5vw,7.5rem)] text-brand sm:block">
-          {toRoman(unit.position)}
-        </span>
-        <div className="col-span-2 sm:col-span-1">
-          <p className="rotulo text-accent">
-            <span className="visually-hidden">
-              Lección {unit.position}
-              {total ? ` de ${total}` : ""}
-            </span>
-            <span aria-hidden="true">
-              Lección {toRoman(unit.position)}
-              {total ? ` de ${toRoman(total)}` : ""}
-            </span>
-          </p>
-          <h1 className="titular mt-3 text-[clamp(2.1rem,1.4rem+2.6vw,3.5rem)]">{unit.title}</h1>
-        </div>
-        <p className="col-span-2 mt-6 border-s-2 border-brand bg-surface/70 px-4 py-3 font-serif text-[1.1rem] leading-snug text-ink sm:col-span-1 sm:col-start-2">
-          <span className="rotulo me-2 text-brand">Objetivo</span>
-          {unit.objective}
+      <header className="mt-6 max-w-3xl">
+        <p className="meta">
+          Lección {unit.position}
+          {total ? ` de ${total}` : ""}
+        </p>
+        <h1 className="heading mt-2 text-[clamp(2rem,1.4rem+2.4vw,3.1rem)] leading-[1.1]">{unit.title}</h1>
+        <p className="mt-5 max-w-[60ch] font-serif text-[1.2rem] leading-relaxed text-ink">
+          {startsWithInfinitive(unit.objective) ? (
+            <>
+              <span className="text-ink-muted">Al terminar podrás </span>
+              <span className="marca marca-anim">{lowerFirst(unit.objective)}</span>
+            </>
+          ) : (
+            <>
+              <span className="text-ink-muted">Objetivo: </span>
+              <span className="marca marca-anim">{unit.objective}</span>
+            </>
+          )}
         </p>
       </header>
 
       {!readable ? (
         <UnitPending unit={unit} courseId={courseId} />
       ) : (
-        <div className="mt-12 @container">
+        <div className="mt-10 @container">
           {unit.status === "needs_review" && (
-            <p className="mb-8 flex max-w-3xl items-start gap-2 border-s-2 border-warning bg-warning-soft p-4 text-sm text-warning">
-              <AlertIcon className="mt-0.5 shrink-0" />
+            <p className="mb-8 flex max-w-3xl items-start gap-3 rounded-lg bg-warning-soft p-4 text-warning">
+              <AlertIcon className="mt-1 shrink-0" />
               Algunas afirmaciones de esta lección no quedaron respaldadas tras la revisión automática. Contrasta con
               las fuentes antes de confiar en ellas.
             </p>
           )}
 
-          <div className="grid gap-10 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="min-w-0 space-y-16">
+          <div className="grid gap-12 @5xl:grid-cols-[minmax(0,1fr)_19rem] @5xl:gap-16">
+            <div className="min-w-0 space-y-14">
               {unit.lessonMarkdown && (
-                <Section id="leccion" title="Lección">
-                  <Markdown sourceRefs={sourceRefs} className="capitular">
-                    {unit.lessonMarkdown}
-                  </Markdown>
+                <Section id="leccion" title="Lección" hideTitle>
+                  <Markdown sourceRefs={sourceRefs}>{unit.lessonMarkdown}</Markdown>
                 </Section>
               )}
 
               {unit.exampleMarkdown && (
-                <Section id="ejemplo" title="Ejemplo trabajado">
+                <Section id="ejemplo" title="Ejemplo resuelto">
                   <Markdown sourceRefs={sourceRefs}>{unit.exampleMarkdown}</Markdown>
                 </Section>
               )}
 
               {unit.exercise && (
-                <Section id="ejercicio" title="Ejercicio">
+                <Section id="ejercicio" title="Ejercicio" description="Inténtalo antes de abrir las pistas.">
                   <ExerciseCard exercise={unit.exercise} sourceRefs={sourceRefs} />
                 </Section>
               )}
@@ -140,8 +133,8 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
               {unit.citations.length > 0 && (
                 <Section
                   id="respaldo"
-                  title="Afirmaciones y su respaldo"
-                  description="Cada afirmación clave de la lección enlaza al fragmento de la fuente que la sostiene."
+                  title="De dónde sale cada afirmación"
+                  description="Las ideas clave de la lección y el fragmento de la fuente que las respalda."
                 >
                   <CitationList citations={unit.citations} sources={unit.sources} />
                 </Section>
@@ -150,8 +143,8 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
               {unit.questions.length > 0 && (
                 <Section
                   id="quiz"
-                  title="Comprueba lo que aprendiste"
-                  description="Si fallas una pregunta, el agente preparará una práctica enfocada en ese objetivo."
+                  title="Quiz"
+                  description="Si fallas una pregunta, el agente prepara una práctica sobre ese punto."
                 >
                   <QuizForm
                     key={unit.id}
@@ -165,7 +158,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
               )}
 
               {unit.reinforcements.length > 0 && (
-                <Section id="refuerzo" title="Tu práctica de refuerzo">
+                <Section id="refuerzo" title="Práctica de refuerzo">
                   <div className="space-y-6">
                     {unit.reinforcements.map((r) => (
                       <ReinforcementCard key={r.id} reinforcement={r} sourceRefs={sourceRefs} />
@@ -174,35 +167,35 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                 </Section>
               )}
 
-              <nav aria-label="Lecciones" className="flex flex-wrap justify-between gap-3 border-t border-line-strong pt-8">
+              <nav aria-label="Otras lecciones" className="grid gap-3 border-t border-line pt-8 sm:grid-cols-2">
                 {prev && canOpenUnit(prev) ? (
                   <Link
                     href={`/courses/${courseId}/units/${prev.id}`}
-                    className="hoja group inline-flex items-center gap-3 px-4 py-3 text-ink"
+                    className="group flex items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3 transition-colors hover:border-brand"
                   >
-                    <ArrowLeftIcon className="transition-[translate] group-hover:-translate-x-1" />
-                    <span>
-                      <span className="rotulo block">Anterior</span>
-                      {prev.title}
+                    <ChevronLeftIcon className="shrink-0 text-ink-muted group-hover:text-brand" />
+                    <span className="min-w-0">
+                      <span className="meta block">Anterior</span>
+                      <span className="font-bold text-ink group-hover:text-brand">{prev.title}</span>
                     </span>
                   </Link>
                 ) : (
-                  <span />
+                  <span className="hidden sm:block" />
                 )}
                 {next &&
                   (canOpenUnit(next) ? (
                     <Link
                       href={`/courses/${courseId}/units/${next.id}`}
-                      className="btn btn-tinta ms-auto py-3 text-end"
+                      className="group flex items-center justify-end gap-3 rounded-lg bg-brand px-4 py-3 text-end text-brand-ink transition-colors hover:bg-brand-hover"
                     >
-                      <span>
-                        <span className="rotulo block text-current opacity-75">Siguiente</span>
-                        {next.title}
+                      <span className="min-w-0">
+                        <span className="block text-sm opacity-80">Siguiente</span>
+                        <span className="font-bold">{next.title}</span>
                       </span>
-                      <ArrowRightIcon />
+                      <ChevronRightIcon className="shrink-0" />
                     </Link>
                   ) : (
-                    <p className="ms-auto inline-flex items-center gap-2 text-sm text-ink-muted">
+                    <p className="flex items-center gap-2 text-ink-muted sm:justify-end">
                       <Spinner label="Generando siguiente lección" />
                       La lección {next.position} se está generando…
                     </p>
@@ -210,14 +203,32 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
               </nav>
             </div>
 
-            <aside aria-labelledby="fuentes-heading" className="@5xl:sticky @5xl:top-6 @5xl:self-start">
-              <p className="rotulo">Investigador</p>
-              <h2 id="fuentes-heading" className="titular mt-2 text-[1.8rem]">
-                Fuentes
-              </h2>
-              <hr className="regla mt-3" />
-              <p className="mt-3 mb-4 font-serif text-ink-muted">Encontradas por el Investigador para esta lección.</p>
-              <SourceList sources={unit.sources} />
+            <aside className="space-y-10 @5xl:sticky @5xl:top-6 @5xl:max-h-[calc(100dvh-3rem)] @5xl:self-start @5xl:overflow-y-auto @5xl:pe-1">
+              <nav aria-labelledby="toc-heading" className="hidden @5xl:block">
+                <h2 id="toc-heading" className="text-sm font-bold text-ink">
+                  En esta lección
+                </h2>
+                <ul className="mt-3 space-y-1 border-s border-line">
+                  {sections.map((section) => (
+                    <li key={section.id}>
+                      <a
+                        href={`#${section.id}`}
+                        className="-ms-px block border-s-2 border-transparent py-1 ps-3 text-ink-muted transition-colors hover:border-brand hover:text-brand"
+                      >
+                        {section.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+
+              <section aria-labelledby="fuentes-heading">
+                <h2 id="fuentes-heading" className="heading text-xl">
+                  Fuentes
+                </h2>
+                <p className="meta mt-1.5 mb-4">Las encontró el Investigador para esta lección.</p>
+                <SourceList sources={unit.sources} />
+              </section>
             </aside>
           </div>
         </div>
@@ -226,25 +237,30 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
   );
 }
 
+// Los objetivos suelen empezar con un verbo en infinitivo («Explicar…»); así se leen como frase.
+const startsWithInfinitive = (text: string) => /^\p{L}+(ar|er|ir)\b/iu.test(text.trim());
+const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase("es") + text.slice(1);
+
 function Section({
   id,
   title,
   description,
+  hideTitle = false,
   children,
 }: {
   id: string;
   title: string;
   description?: string;
+  hideTitle?: boolean;
   children: ReactNode;
 }) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6">
-      <h2 id={`${id}-heading`} className="titular text-[clamp(1.8rem,1.5rem+1vw,2.3rem)]">
+      <h2 id={`${id}-heading`} className={hideTitle ? "visually-hidden" : "heading text-[1.6rem]"}>
         {title}
       </h2>
-      <hr className="regla mt-3" />
-      {description && <p className="mt-3 font-serif text-[1.05rem] text-ink-muted">{description}</p>}
-      <div className="mt-5">{children}</div>
+      {description && <p className="mt-2 text-ink-muted">{description}</p>}
+      <div className={hideTitle ? "" : "mt-5"}>{children}</div>
     </section>
   );
 }
@@ -252,20 +268,20 @@ function Section({
 function UnitPending({ unit, courseId }: { unit: UnitResponse; courseId: string }) {
   if (unit.status === "failed") {
     return (
-      <div role="alert" className="mt-10 max-w-3xl border-s-2 border-danger bg-danger-soft p-5 text-danger">
-        <p className="flex items-center gap-2 font-semibold">
+      <div role="alert" className="mt-10 max-w-3xl rounded-lg bg-danger-soft p-5 text-danger">
+        <p className="flex items-center gap-2 font-bold">
           <AlertIcon />
           No se pudo generar esta lección.
         </p>
-        <Link href={`/courses/${courseId}`} className="mt-3 inline-block text-sm font-semibold underline">
+        <Link href={`/courses/${courseId}`} className="mt-3 inline-block text-sm font-bold underline">
           Volver al índice del curso
         </Link>
       </div>
     );
   }
   return (
-    <div className="hoja mt-10 max-w-3xl p-6">
-      <p role="status" className="flex items-center gap-3 font-serif text-lg text-ink">
+    <div className="panel mt-10 max-w-3xl p-6">
+      <p role="status" className="flex items-center gap-3 text-lg text-ink">
         <Spinner label="Generando lección" />
         {unit.status === "queued"
           ? "Esta lección está en cola. Se abrirá sola en cuanto esté lista."

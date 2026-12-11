@@ -4,7 +4,7 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import type { CreateQuizAttemptResponse, Question, QuizResult } from "@/lib/contracts";
 import { useUserInvalidSync } from "@/lib/use-user-invalid-sync";
-import { AlertIcon, ArrowRightIcon, CheckIcon, TargetIcon, XIcon } from "./Icons";
+import { AlertIcon, CheckIcon, TargetIcon, XIcon } from "./Icons";
 import { InlineMarkdown } from "./InlineMarkdown";
 import { Spinner } from "./Spinner";
 
@@ -68,33 +68,31 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
   return (
     <form ref={formRef} onSubmit={handleSubmit} aria-busy={pending || undefined}>
       {result && (
-        <div className="hoja mb-6 p-5 shadow-lift">
-          <p className="rotulo">Resultado</p>
-          <h3 ref={summaryRef} tabIndex={-1} className="titular mt-2 text-[1.8rem]">
-            {result.score.correct} de {result.score.total} correctas
+        <div className="panel mb-6 p-5 sm:p-6">
+          <h3 ref={summaryRef} tabIndex={-1} className="heading text-[1.6rem]">
+            <span className="marca">
+              {result.score.correct} de {result.score.total}
+            </span>{" "}
+            correctas
           </h3>
           {failedObjectives.length > 0 ? (
-            <div className="mt-4 flex items-start gap-3 border-s-2 border-accent bg-accent-soft p-3">
-              <TargetIcon className="mt-0.5 shrink-0 text-accent" />
-              <div className="text-sm">
+            <div className="mt-4 flex items-start gap-3">
+              <TargetIcon className="mt-1 shrink-0 text-brand" />
+              <div>
                 <p className="text-ink">
                   {failedObjectives.length === 1
                     ? "Detectamos un objetivo por reforzar: "
                     : "Detectamos objetivos por reforzar: "}
-                  <strong>{failedObjectives.join("; ")}</strong>. El agente agregó una práctica enfocada en{" "}
+                  <strong>{failedObjectives.map((o) => o.replace(/[.\s]+$/, "")).join("; ")}</strong>. El agente agregó una práctica enfocada en{" "}
                   {failedObjectives.length === 1 ? "ese error" : "cada uno"}.
                 </p>
-                <a
-                  href="#refuerzo"
-                  className="btn btn-sm btn-tinta mt-3"
-                >
+                <a href="#refuerzo" className="btn btn-sm btn-primary mt-4">
                   Ir a la práctica de refuerzo
-                  <ArrowRightIcon />
                 </a>
               </div>
             </div>
           ) : (
-            <p className="mt-2 flex items-center gap-2 text-success">
+            <p className="mt-3 flex items-center gap-2 text-success">
               <CheckIcon />
               ¡Todo correcto! Dominas los objetivos de esta lección.
             </p>
@@ -107,12 +105,12 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           const errorId = `${baseId}-q${qi}-error`;
           const questionResult = resultsById.get(question.id);
           return (
-            <fieldset key={question.id} className="hoja p-5 sm:p-6">
-              <legend className="float-left mb-3 w-full">
-                <span className="rotulo block">
+            <fieldset key={question.id} className="panel p-5 sm:p-6">
+              <legend className="float-left mb-4 w-full">
+                <span className="meta block">
                   Pregunta {qi + 1} de {questions.length}
                 </span>
-                <span className="mt-2 block font-serif text-[1.3rem] leading-snug tracking-[-0.01em] text-ink">
+                <span className="mt-1.5 block font-serif text-[1.25rem] leading-snug font-medium text-ink">
                   <InlineMarkdown sourceRefs={sourceRefs}>{question.prompt}</InlineMarkdown>
                 </span>
               </legend>
@@ -126,11 +124,11 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
                     ? "border-success bg-success-soft"
                     : isWrongPick
                       ? "border-danger bg-danger-soft"
-                      : "border-line has-checked:border-ink has-checked:bg-ink/[0.05] hover:border-line-strong";
+                      : "border-line has-checked:border-brand has-checked:bg-brand-soft hover:border-line-strong";
                   return (
                     <label
                       key={option.id}
-                      className={`flex items-start gap-3 border p-3 transition-colors ${graded ? "" : "cursor-pointer"} ${tone}`}
+                      className={`flex items-start gap-3 rounded-md border px-3.5 py-3 transition-colors ${graded ? "" : "cursor-pointer"} ${tone}`}
                     >
                       <input
                         type="radio"
@@ -147,13 +145,13 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
                         <InlineMarkdown sourceRefs={sourceRefs}>{option.label}</InlineMarkdown>
                       </span>
                       {isCorrectOption && (
-                        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-success">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-success">
                           <CheckIcon />
                           Correcta
                         </span>
                       )}
                       {isWrongPick && (
-                        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-danger">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-danger">
                           <XIcon />
                           Tu respuesta
                         </span>
@@ -169,8 +167,8 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
               </p>
 
               {questionResult && (
-                <p className="mt-4 border-s-2 border-line-strong bg-surface-muted p-3 font-serif text-[1.02rem] text-ink">
-                  <span className="rotulo me-2 text-ink">{questionResult.isCorrect ? "Bien" : "Explicación"}</span>
+                <p className="mt-4 rounded-md bg-surface-muted px-4 py-3 text-ink">
+                  <strong className="me-1.5 font-bold">{questionResult.isCorrect ? "Bien:" : "Por qué:"}</strong>
                   <InlineMarkdown sourceRefs={sourceRefs}>{questionResult.explanation}</InlineMarkdown>
                 </p>
               )}
@@ -180,7 +178,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
       </div>
 
       {submitError && (
-        <p role="alert" className="mt-4 flex items-start gap-2 border-s-2 border-danger bg-danger-soft px-3 py-2 text-sm text-danger">
+        <p role="alert" className="mt-4 flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertIcon className="mt-0.5 shrink-0" />
           {submitError}
         </p>
@@ -191,7 +189,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           <button
             type="button"
             onClick={retry}
-            className="btn btn-line"
+            className="btn btn-quiet"
           >
             Intentar de nuevo
           </button>
@@ -199,7 +197,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-tinta"
+            className="btn btn-primary"
           >
             {pending && <Spinner label="Calificando" />}
             {pending ? "Calificando…" : "Enviar respuestas"}
