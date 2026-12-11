@@ -21,7 +21,7 @@ export const apiErrorSchema = z.object({
       "invalid_request", // 400
       "unauthorized", // 401
       "not_found", // 404: no existe o pertenece a otro usuario
-      "unit_not_ready", // 409: el quiz todavía no está disponible
+      "unit_not_ready", // 409: la unidad no está en ready ni needs_review
       "internal_error", // 500
     ]),
     message: z.string(),
@@ -74,7 +74,7 @@ export const getCourseResponseSchema = z.object({
   error: z.string().nullable(),
   /** Ordenadas por position. Vacío hasta que se guarda el plan. */
   units: z.array(unitSummarySchema),
-  /** Acciones reales de los agentes, de la más antigua a la más reciente. */
+  /** Las 50 acciones más recientes de los agentes, de la más antigua a la más nueva. */
   events: z.array(workflowEventSchema),
   createdAt: timestamp,
 });
@@ -88,7 +88,7 @@ export const reinforcementViewSchema = z.object({
   /** Objetivo fallado. Hay una sola práctica por objetivo. */
   objective: z.string(),
   status: unitStatusSchema,
-  /** Los tres son null hasta que status es ready. */
+  /** Los tres son null hasta que status es ready o needs_review. */
   title: z.string().nullable(),
   contentMarkdown: z.string().nullable(),
   exercise: exerciseSchema.nullable(),
@@ -166,7 +166,7 @@ export type Question = z.infer<typeof questionSchema>;
 
 export const getUnitResponseSchema = unitSummarySchema.extend({
   courseId: z.uuid(),
-  /** Contenido null y listas vacías mientras la unidad se genera. */
+  /** Contenido null y listas vacías hasta que status es ready o needs_review. */
   lessonMarkdown: z.string().nullable(),
   exampleMarkdown: z.string().nullable(),
   exercise: exerciseSchema.nullable(),

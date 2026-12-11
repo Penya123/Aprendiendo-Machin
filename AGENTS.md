@@ -34,7 +34,7 @@ El navegador obtiene la sesión anónima de Supabase y llama a la API del backen
 | **Lecciones escritas** | `react-markdown` + `remark-gfm` | Mostrar Markdown con bloques de código, tablas y enlaces. Renderizar el Markdown generado con el soporte de HTML crudo desactivado. **Frontend**. [Documentación](https://github.com/remarkjs/react-markdown) |
 | **API** | **Hono** en `backend/src/http/`, servido en **AWS Lambda + API Gateway** (adaptador `hono/aws-lambda`) y con `@hono/node-server` en local | Recibir el tema, devolver el curso y consultar lecciones por ID. Validar el token de Supabase y habilitar CORS solo para el dominio de Vercel. **Backend**. [Documentación](https://hono.dev/docs/getting-started/aws-lambda) |
 | **Base de datos y acceso** | **Supabase PostgreSQL + Auth**, `@supabase/supabase-js` y `@supabase/ssr` | Guardar cursos, lecciones, fuentes, citas, preguntas, intentos, prácticas y eventos. Usar sesión anónima (creada en el navegador con `@supabase/ssr`) y políticas RLS para los datos del usuario. El backend usa `@supabase/supabase-js`. El esquema está en `supabase/migrations/0001_init.sql` (ver [Base de datos](#base-de-datos)). **Backend**. [Configuración SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs) |
-| **Modelo del producto** | **GPT‑5.4 mini** mediante **Vercel AI SDK** (`ai`) y **AI Gateway** | Usar `openai/gpt-5.4-mini` para los tres agentes, con instrucciones y entradas distintas. **Agentes**. [Modelo en AI Gateway](https://vercel.com/ai-gateway/models/openai/gpt-5.4-mini) |
+| **Modelo del producto** | **GPT‑5 mini** mediante **Vercel AI SDK** (`ai`) y **AI Gateway** | Usar `openai/gpt-5-mini` para los tres agentes, con instrucciones y entradas distintas. **Agentes**. [Modelo en AI Gateway](https://vercel.com/ai-gateway/models/openai/gpt-5-mini) |
 | **Validación** | `zod` + `generateText` con `Output.object({ schema })` | Definir un esquema para plan, lección, revisión y refuerzo en `packages/contracts/src/schemas.ts`. Compartir los tipos de API entre frontend y backend con ese paquete. **Backend y Agentes**. [Salidas estructuradas](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data) |
 | **Búsqueda de fuentes** | **Parallel Search** con `gateway.tools.parallelSearch()` de `ai` | Recuperar enlaces y fragmentos reales por objetivo de aprendizaje. **Agentes**. [Documentación](https://vercel.com/ai-gateway/models/parallel/search) |
 | **Generación en segundo plano** | **Amazon SQS** + Lambda worker (`backend/src/handlers/worker.ts`) | `POST /api/courses` encola un trabajo y responde `202`. El worker ejecuta los pasos de `backend/src/workflows/`, con un mensaje por plan, por unidad y por refuerzo para no acercarse al límite de 15 minutos de Lambda. Guardar el ID del trabajo en `courses.workflow_run_id`. Priorizar el índice y la primera lección. En local, el worker puede correr en el mismo proceso. **Backend y Agentes**. [SQS con Lambda](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html) |
@@ -64,13 +64,15 @@ SUPABASE_URL=
 SUPABASE_SECRET_KEY=
 AI_GATEWAY_API_KEY=
 GENERATION_QUEUE_URL=             # URL de la cola SQS
-CORS_ORIGIN=                      # dominio de Vercel, p. ej. https://aprendiendo.vercel.app
+CORS_ORIGIN=                      # orígenes permitidos, separados por comas
+PORT=8787                         # solo en local
+AGENTS=mock                       # mock o real (real usa AI Gateway y tiene costo)
 ```
 
 **Configuración de Supabase**
 
 1. En el panel de Supabase, activar **Anonymous sign-ins** (Authentication → Sign In / Providers). Sin esto no hay sesión anónima y RLS bloquea todo.
-2. Aplicar `supabase/migrations/0001_init.sql` con `supabase db push` o pegándolo en el SQL Editor.
+2. Aplicar en orden las migraciones de `supabase/migrations/` (`0001`, `0002`) con `supabase db push` o pegándolas en el SQL Editor.
 3. Opcional: si el frontend se suscribe con `supabase.channel(...)` para ver el índice y el estado sin polling, descomentar la última línea de la migración, que agrega `courses`, `units`, `reinforcements` y `workflow_events` a la publicación de Realtime.
 
 Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. El frontend ya trae un **modo demo**: si `NEXT_PUBLIC_API_URL` está vacío, usa una API simulada en el navegador (`frontend/src/lib/mock-api.ts`) que imita el contrato completo, incluido el refuerzo tras un error. Al definir la variable pasa a llamar al backend real sin otros cambios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
@@ -91,6 +93,7 @@ package.json                      # npm workspaces: frontend, backend, packages/
 supabase/                         # BACKEND
   migrations/
     0001_init.sql                 # esquema inicial + RLS
+    0002_courses_solo_servidor.sql
 packages/
   contracts/                      # COMPARTIDO, lo publica Backend primero (@deskathon/contracts)
     package.json
@@ -137,8 +140,11 @@ backend/                          # BACKEND · API + worker en AWS
         courses.ts                # POST /api/courses → 202 { courseId } · GET /api/courses/:courseId
         units.ts                  # GET /api/units/:unitId
         quiz-attempts.ts          # POST /api/units/:unitId/quiz-attempts (EVALUACIÓN)
+    config.ts                     # valida las variables de entorno
     agents/                       # AGENTES
-      model.ts                    # gateway + openai/gpt-5.4-mini
+      types.ts                    # entradas y fuentes de los agentes
+      evidence.ts                 # procedencia literal de citas y marcadores
+      model.ts                    # gateway + openai/gpt-5-mini
       designer.ts                 # planear, redactar, reforzar
       researcher.ts               # parallelSearch
       reviewer.ts
@@ -146,15 +152,15 @@ backend/                          # BACKEND · API + worker en AWS
     workflows/                    # BACKEND + AGENTES
       generate-course.ts          # planear → investigar → redactar → revisar → guardar
       generate-reinforcement.ts
-      queue.ts                    # encolar trabajos en SQS
+      agents.ts                   # conecta los agentes reales o simulados con el workflow
+      process-job.ts              # ejecuta un mensaje; cierra como failed tras el último intento
+      queue.ts                    # mensajes de la cola y cola local; falta SQS
     evaluation/                   # EVALUACIÓN
       grade.ts                    # califica en código, detecta objetivo fallado
       trigger-reinforcement.ts
     db/
       supabase/admin.ts           # cliente con SUPABASE_SECRET_KEY
       repositories/               # courses.ts, units.ts, attempts.ts, events.ts
-    lib/
-      citations.ts                # verifica que las citas apunten a fuentes de la unidad
 e2e/                              # EVALUACIÓN, Playwright del recorrido (contra las URLs desplegadas o locales)
 deska-panel/                      # bono, después: panel.json + HTML/JS
 ```
@@ -180,15 +186,15 @@ El esquema inicial está en `supabase/migrations/0001_init.sql`. Los cambios pos
 **Modelo de acceso**
 
 - Cada alumno usa una **sesión anónima** de Supabase Auth (`auth.uid()`).
-- El navegador (rol `authenticated`) solo puede **leer** sus propios datos y **crear su curso** (columnas `topic`, `level`, `lesson_count`, con `status = 'queued'`).
-- Todo lo demás (generación, calificación, refuerzo, eventos) lo escribe el **servidor** con `SUPABASE_SECRET_KEY`, que se salta RLS. Al escribir con ese cliente, comprobar en código que el curso o la unidad pertenecen al usuario de la sesión.
+- El navegador (rol `authenticated`) solo puede **leer** sus propios datos. La migración `0002` le quita el permiso de crear cursos que daba `0001`: se crean con `POST /api/courses`.
+- Todo lo demás (cursos, generación, calificación, refuerzo, eventos) lo escribe el **servidor** con `SUPABASE_SECRET_KEY`, que se salta RLS. Al escribir con ese cliente, comprobar en código que el curso o la unidad pertenecen al usuario de la sesión.
 - `question_answers` tiene RLS activado **sin políticas** y sin privilegios para `anon` ni `authenticated`: solo el servidor la lee. La respuesta correcta y su justificación se devuelven en el resultado del intento, nunca en `GET /api/units/:unitId`.
 
 **Tablas**
 
 | Tabla | Contenido | Quién escribe |
 | --- | --- | --- |
-| `courses` | Tema, título, resumen, `level`, `lesson_count`, estado, `workflow_run_id`, error. | Navegador crea; servidor actualiza |
+| `courses` | Tema, título, resumen, `level`, `lesson_count`, estado, `workflow_run_id`, error. | Servidor |
 | `units` | Lecciones del índice: posición, título, objetivo, estado, `lesson_markdown`, `example_markdown`, `exercise` (JSON), `review_notes`, `revision_round`. Se crean al guardar el plan y se actualizan por ID. | Servidor |
 | `sources` | Fuentes del Investigador por unidad: `ref` asignado por la app (p. ej. `S1`), título, URL, fragmentos, búsqueda que la produjo. | Servidor |
 | `citations` | Afirmación de la lección + fragmento que la respalda, apuntando a una fuente de la misma unidad. | Servidor |
@@ -262,10 +268,13 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. `backend/` todavía necesita su `package.json`. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
+| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Modo claro/oscuro: sigue al sistema y tiene un interruptor en el encabezado. |
-| `backend/` | Sin código todavía. Sigue la API local con Hono y agentes simulados; después, los agentes reales y AWS. |
+| `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
+| `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
+| `backend/` · agentes reales | Investigar, redactar y revisar están listos y conectados al workflow. **Faltan planear el curso y generar el refuerzo.** Con `AGENTS=real` el plan sigue siendo simulado. |
+| AWS y despliegue automático de Vercel | Pendiente. El frontend está publicado en https://aprendiendo-frontend-pied.vercel.app en modo demo. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
 **Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos. En `frontend/`, `typecheck` ejecuta `next typegen && tsc --noEmit` para validar también los tipos de rutas.
@@ -276,9 +285,116 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 
 **Decisiones que afectan a todos**
 
-- **Los cursos se crean solo con `POST /api/courses`.** La migración `0001` también permite insertarlos desde el navegador, pero esos cursos no entrarían a la cola y se quedarían en `queued`. Queda pendiente quitar ese permiso en una migración `0002`.
+- **Los cursos se crean solo con `POST /api/courses`**, que también los encola. La migración `0002` impide crearlos desde el navegador.
 - `GET /api/courses/:courseId` incluye `events` para mostrar la actividad real de los agentes.
 - `GET /api/units/:unitId` incluye `latestResult` para conservar el resultado del quiz al recargar.
 - Se puede contestar todo el quiz o solo algunas preguntas. Cada objetivo fallado genera su propia práctica, así que `reinforcements` es una lista.
 - `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
 - Los fragmentos de las fuentes en los fixtures son textos de ejemplo, no citas literales. No usarlos en la grabación.
+- Las unidades y prácticas en `needs_review` también traen contenido, y su quiz se puede contestar.
+- Todo termina en un estado final. Cada trabajo tiene 2 intentos; después, la unidad o el curso pasa a `failed`. Si no, el frontend sondearía para siempre.
+- Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección. Si persiste, la lección queda en `needs_review`.
+- **Las lecciones en `needs_review` se muestran con un aviso**, no se ocultan: así lo implementan la API y el frontend. Si el equipo prefiere publicar solo las aprobadas, se cambia en `isReadable` (`backend/src/db/repositories/units.ts`) y `canOpenUnit` (`frontend/src/components/CourseIndex.tsx`).
+- Los errores técnicos se quedan en la consola del servidor; el alumno ve un mensaje corto.
+
+**Probar el backend en local**
+
+1. Aplicar las migraciones `0001` y `0002`, y activar **Anonymous sign-ins** en Supabase.
+2. Copiar `backend/.env.example` a `backend/.env` y completar `SUPABASE_URL` y `SUPABASE_SECRET_KEY`.
+3. `npm run dev -w backend` arranca la API y el worker en `http://localhost:8787`. `GET /health` comprueba que responde.
+4. En `frontend/.env.local`, definir `NEXT_PUBLIC_API_URL=http://localhost:8787` y las dos variables públicas de Supabase; luego `npm run dev -w frontend`.
+
+La cola local vive en memoria. Al reiniciar, la API retoma los cursos que esa misma máquina dejó a medias.
+
+**Siguiente para cada rol**
+
+- **Agentes:** agregar la función que planea el curso y sustituir con ella `planear` en `createRealAgents()` (`backend/src/workflows/agents.ts`). Debe devolver `Plan` con exactamente `lessonCount` unidades; `title` admite hasta 300 caracteres y `objective` hasta 2000. Después, las funciones para redactar y revisar el refuerzo con `reinforcementSchema`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
+- **Evaluación:** crear `backend/src/http/routes/quiz-attempts.ts`. Aceptar intentos con la unidad en `ready` o `needs_review` (si no, `unit_not_ready`), comprobar que la unidad es del alumno y guardar el intento en un solo `insert`. Al repetir un error, reutilizar la fila de `reinforcements` y volver a generarla si estaba en `failed`.
+- **Frontend:** en `use-polled-resource.ts`, seguir sondeando tras un fallo de red o un 5xx; hoy una sola consulta fallida congela la pantalla. Hecho: `typecheck` ya es `next typegen && tsc --noEmit` y las marcas `[S1]` de ejercicios, quiz y refuerzo se enlazan o se ocultan.
+
+## Contexto actualizado de Agentes e investigación
+
+Este apartado actualiza el estado anterior del módulo y sustituye la elección de
+modelo indicada antes en este documento: por decisión del equipo, los agentes
+usan **GPT-5 mini** (`openai/gpt-5-mini`) mediante AI Gateway. La constante está
+en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
+
+- Rama de trabajo: `feat/agents-research`, creada desde `main` en `6bb2a4d`.
+- El workspace `backend/` reúne los agentes, la API y el workflow. La integración está
+  en `backend/src/workflows/`: `agents.ts` conecta estas funciones y `generate-course.ts`
+  coordina la investigación, la corrección y el guardado con los IDs y refs originales.
+- `backend/src/agents/index.ts` exporta `investigarLeccion`, `redactarLeccion` y
+  `revisarLeccion`. Se reutilizan `Lesson`, `Review` y los esquemas compartidos
+  de `@deskathon/contracts` sin modificar los contratos públicos.
+- El Investigador fuerza `gateway.tools.parallelSearch()` y conserva títulos,
+  URLs, fragmentos, consulta e IDs de búsqueda de la respuesta nativa. La app
+  asigna los UUID y las refs `S1`, `S2`, etc.; Backend debe conservarlos al guardar.
+- El Diseñador usa `generateText` con un esquema derivado de `lessonSchema`:
+  el modelo selecciona `sourceRef` y un `excerptId` permitido para esa fuente,
+  y la app copia el pasaje original a `excerpt` antes de validar `Lesson`.
+  Así se conservan citas literales sin pedir al modelo que transcriba los
+  fragmentos. Comprueba también los marcadores. La lección incluye las
+  respuestas correctas del quiz y es exclusiva del servidor.
+- El Revisor compara las afirmaciones, el ejemplo, el ejercicio y el quiz contra
+  los fragmentos. Devuelve `Review`; una revisión contradictoria o una cita
+  inválida no puede producir aprobación. Backend coordina la ronda de corrección
+  y deja `needs_review` si no obtiene aprobación.
+- Todas las instalaciones y ejecuciones se hacen con `shell.nix` (Node.js 24 y
+  npm): `nix develop -f shell.nix`, seguido de `npm ci`,
+  `npm exec -w frontend -- next typegen`, `npm run typecheck` y `npm test`.
+  La generación de tipos de rutas es necesaria en una instalación nueva del frontend.
+  La última batería verificada contiene 20 pruebas de agentes y
+  6 de contratos, todas aprobadas con respuestas simuladas.
+- `backend/.env` contiene la credencial local; ya está ignorado por la regla
+  `.env` y no está versionado. No imprimir ni agregar la clave a commits.
+- La credencial configurada ya permite las llamadas reales de AI Gateway.
+  Se verificaron Parallel Search, generación y revisión con `openai/gpt-5-mini`,
+  incluida la detección de una afirmación sin respaldo. Ver el resultado al final.
+- Para reanudar la prueba, ejecutar desde la raíz:
+  `nix develop -f shell.nix -c npm run agents:demo -w backend` y después
+  `nix develop -f shell.nix -c npm run agents:check-review -w backend`.
+  El segundo comando inserta la afirmación falsa de que todo puntero ocupa
+  128 bytes, conservando una cita literal, y exige que el Revisor identifique ese error.
+- El artefacto local se guarda en `/tmp/deskathon-agents/pointers.json`; contiene
+  respuestas del quiz y no debe exponerse al navegador. Los detalles están en
+  `backend/src/agents/README.md`.
+- El usuario autorizó integrar `origin/main` (`8e0cfac`, con el frontend del
+  equipo) mediante merge en `feat/agents-research`, conservando el historial y
+  los cambios de agentes. Resolver el lockfile con npm dentro de Nix para incluir
+  las dependencias de frontend, backend y contratos. La rama local `main`
+  permanece en `6bb2a4d`; esta integración no modifica `main` ni publica cambios.
+- La configuración de seguimiento se limita a `feat/agents-research`: remoto
+  `origin`, rama de origen `main` y estrategia merge (`rebase=false`). Así,
+  `git pull origin` actualiza esta rama de trabajo. No modificar la configuración
+  global de Git; futuros cambios concurrentes aún pueden requerir resolver conflictos.
+
+### Validación real de una lección de Punteros en C
+
+- `agents:demo` terminó con código 0, `status=ready`, `revisionRound=1` y
+  `review.approved=true`. La lección contiene un ejemplo, un ejercicio, dos
+  preguntas de quiz y siete citas, respaldadas por cinco fuentes de GNU.
+- Búsqueda de esa ejecución: `search_2efecd7be607422224efe7747f9b7d77`.
+  Las fuentes incluyen las secciones Pointer Dereference, Pointers, Pointers
+  and Arrays y Address of Data del GNU C Language Manual, además de The GNU C
+  Reference Manual. Los títulos, URLs y fragmentos completos están en el artefacto local.
+- `agents:check-review` terminó con código 0. El Revisor real devolvió
+  `approved=false` e identificó explícitamente como falsa y sin respaldo la
+  afirmación de que todos los punteros ocupan 128 bytes. El fragmento vinculado
+  era literal: el rechazo comprueba la relación semántica, además de la procedencia.
+- El ejemplo se compiló con GCC 16.2.0 y
+  `-std=c17 -Wall -Wextra -Werror -pedantic`. Su ejecución produjo
+  `antes: a = 5` y `después: a = 10`, como se esperaba.
+- Artefactos locales privados (no versionar):
+  `/tmp/deskathon-agents/pointers.json`,
+  `/tmp/deskathon-agents/pointers-unsupported-review.json`,
+  `/tmp/deskathon-agents/pointers-example.c` y
+  `/tmp/deskathon-agents/pointers-example-check.json`.
+- El ejemplo ahora guarda resultados al completar cada paso y aplica como
+  máximo una ronda de corrección. Si falta evidencia, `mergeResearch` conserva
+  las fuentes originales, sus UUID y refs, deduplica URLs y agrega los nuevos
+  fragmentos. Backend debe usar la misma política al integrarlo con la cola y Supabase.
+- Una ejecución aprobada no obliga al modelo a aprobar las siguientes:
+  si la revisión sigue fallando tras la ronda permitida, se conserva `needs_review`.
+- Para el worker de AWS: cada llamada admite 120 s y un reintento, y una unidad con
+  corrección hace hasta seis llamadas. El peor caso supera los 15 minutos de Lambda,
+  así que el worker debe pasar un `abortSignal` con un límite total.
