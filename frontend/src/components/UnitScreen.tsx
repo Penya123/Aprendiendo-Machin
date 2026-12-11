@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, use } from "react";
 import { api } from "@/lib/api-client";
+import { callNumber } from "@/lib/call-number";
 import type { CourseResponse, CreateQuizAttemptResponse, UnitResponse } from "@/lib/contracts";
 import { isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
@@ -70,32 +71,41 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
 
   return (
     <>
+      {/* Barra roja de lectura, ligada al scroll (ver .lectura-progreso) */}
+      <div aria-hidden="true" className="lectura-progreso" />
+
       <nav aria-label="Ruta de navegación" className="meta">
-        <Link href={`/courses/${courseId}`} className="inline-flex max-w-full items-center gap-1 hover:text-brand">
+        <Link href={`/courses/${courseId}`} transitionTypes={["nav-back"]} className="inline-flex min-h-11 max-w-full items-center gap-1 hover:text-sello">
           <ChevronLeftIcon className="shrink-0" />
           <span className="truncate">{course?.title ?? course?.topic ?? "Volver al curso"}</span>
         </Link>
       </nav>
 
-      <header className="mt-6 max-w-3xl">
-        <p className="meta">
-          Lección {unit.position}
-          {total ? ` de ${total}` : ""}
-        </p>
-        <h1 className="heading mt-2 text-[clamp(2rem,1.4rem+2.4vw,3.1rem)] leading-[1.1]">{unit.title}</h1>
-        <p className="mt-5 max-w-[60ch] font-serif text-[1.2rem] leading-relaxed text-ink">
-          {startsWithInfinitive(unit.objective) ? (
-            <>
-              <span className="text-ink-muted">Al terminar podrás </span>
-              <span className="marca marca-anim">{lowerFirst(unit.objective)}</span>
-            </>
-          ) : (
-            <>
-              <span className="text-ink-muted">Objetivo: </span>
-              <span className="marca marca-anim">{unit.objective}</span>
-            </>
-          )}
-        </p>
+      {/* Cabecera de la ficha: clasificación, título y objetivo bajo la raya roja */}
+      <header className="ficha sube mt-3 overflow-hidden">
+        <div className="ficha-cabecera flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 pt-4 pb-2.5 sm:px-8">
+          <span className="dato text-sello">{course ? callNumber(course.topic, unit.position) : `Lección ${unit.position}`}</span>
+          <span className="dato text-ink-muted">
+            Lección {unit.position}
+            {total ? ` de ${total}` : ""}
+          </span>
+        </div>
+        <div className="px-5 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-7">
+          <h1 className="heading text-[clamp(2rem,1.4rem+2.4vw,3.1rem)] leading-[1.1]">{unit.title}</h1>
+          <p className="mt-3 max-w-[60ch] font-serif text-[1.2rem] leading-[2.1rem] text-ink">
+            {startsWithInfinitive(unit.objective) ? (
+              <>
+                <span className="text-ink-muted">Al terminar podrás </span>
+                <span className="objetivo">{lowerFirst(unit.objective)}</span>
+              </>
+            ) : (
+              <>
+                <span className="text-ink-muted">Objetivo: </span>
+                <span className="objetivo">{unit.objective}</span>
+              </>
+            )}
+          </p>
+        </div>
       </header>
 
       {!readable ? (
@@ -103,7 +113,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
       ) : (
         <div className="mt-10 @container">
           {unit.status === "needs_review" && (
-            <p className="mb-8 flex max-w-3xl items-start gap-3 rounded-lg bg-warning-soft p-4 text-warning">
+            <p className="mb-8 flex max-w-3xl items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-warning">
               <AlertIcon className="mt-1 shrink-0" />
               Algunas afirmaciones de esta lección no quedaron respaldadas tras la revisión automática. Contrasta con
               las fuentes antes de confiar en ellas.
@@ -114,7 +124,9 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
             <div className="min-w-0 space-y-14">
               {unit.lessonMarkdown && (
                 <Section id="leccion" title="Lección" hideTitle>
-                  <Markdown sourceRefs={sourceRefs}>{unit.lessonMarkdown}</Markdown>
+                  <div className="ficha px-5 py-7 sm:px-10 sm:py-10">
+                    <Markdown sourceRefs={sourceRefs}>{unit.lessonMarkdown}</Markdown>
+                  </div>
                 </Section>
               )}
 
@@ -171,12 +183,13 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                 {prev && canOpenUnit(prev) ? (
                   <Link
                     href={`/courses/${courseId}/units/${prev.id}`}
-                    className="group flex items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3 transition-colors hover:border-brand"
+                    transitionTypes={["nav-back"]}
+                    className="ficha group flex items-center gap-3 px-4 py-3 transition-[translate,border-color] hover:-translate-y-0.5 hover:border-line-strong"
                   >
-                    <ChevronLeftIcon className="shrink-0 text-ink-muted group-hover:text-brand" />
+                    <ChevronLeftIcon className="shrink-0 text-ink-muted group-hover:text-sello" />
                     <span className="min-w-0">
-                      <span className="meta block">Anterior</span>
-                      <span className="font-bold text-ink group-hover:text-brand">{prev.title}</span>
+                      <span className="block text-sm text-ink-muted">Lección anterior</span>
+                      <span className="font-bold text-ink group-hover:text-sello">{prev.title}</span>
                     </span>
                   </Link>
                 ) : (
@@ -186,34 +199,43 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                   (canOpenUnit(next) ? (
                     <Link
                       href={`/courses/${courseId}/units/${next.id}`}
-                      className="group flex items-center justify-end gap-3 rounded-lg bg-brand px-4 py-3 text-end text-brand-ink transition-colors hover:bg-brand-hover"
+                      transitionTypes={["nav-forward"]}
+                      className="group flex items-center justify-end gap-3 rounded-lg bg-sello px-4 py-3 text-end text-sello-ink shadow-[0_2px_0_light-dark(#7d1612,#a3231f)] transition-[background-color,translate] hover:-translate-y-0.5 hover:bg-sello-hover"
                     >
                       <span className="min-w-0">
-                        <span className="block text-sm opacity-80">Siguiente</span>
+                        <span className="block text-sm opacity-90">Siguiente lección</span>
                         <span className="font-bold">{next.title}</span>
                       </span>
                       <ChevronRightIcon className="shrink-0" />
                     </Link>
                   ) : (
                     <p className="flex items-center gap-2 text-ink-muted sm:justify-end">
-                      <Spinner label="Generando siguiente lección" />
-                      La lección {next.position} se está generando…
+                      <Spinner label="Preparando la siguiente lección" />
+                      La lección {next.position} se está preparando…
                     </p>
                   ))}
               </nav>
             </div>
 
-            <aside className="space-y-10 @5xl:sticky @5xl:top-6 @5xl:max-h-[calc(100dvh-3rem)] @5xl:self-start @5xl:overflow-y-auto @5xl:pe-1">
-              <nav aria-labelledby="toc-heading" className="hidden @5xl:block">
+            <aside className="space-y-10">
+              <section aria-labelledby="fuentes-heading">
+                <h2 id="fuentes-heading" className="heading text-xl">
+                  Fuentes
+                </h2>
+                <p className="meta mt-1.5 mb-4">Fichas bibliográficas que encontró el Investigador para esta lección.</p>
+                <SourceList sources={unit.sources} />
+              </section>
+
+              <nav aria-labelledby="toc-heading" className="hidden @5xl:sticky @5xl:top-24 @5xl:block">
                 <h2 id="toc-heading" className="text-sm font-bold text-ink">
                   En esta lección
                 </h2>
-                <ul className="mt-3 space-y-1 border-s border-line">
+                <ul className="mt-3 space-y-1.5">
                   {sections.map((section) => (
                     <li key={section.id}>
                       <a
                         href={`#${section.id}`}
-                        className="-ms-px block border-s-2 border-transparent py-1 ps-3 text-ink-muted transition-colors hover:border-brand hover:text-brand"
+                        className="block rounded-[3px] border border-transparent px-3 py-1.5 text-ink-muted transition-[color,border-color,background-color] hover:border-line hover:bg-surface hover:text-sello"
                       >
                         {section.title}
                       </a>
@@ -222,13 +244,6 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                 </ul>
               </nav>
 
-              <section aria-labelledby="fuentes-heading">
-                <h2 id="fuentes-heading" className="heading text-xl">
-                  Fuentes
-                </h2>
-                <p className="meta mt-1.5 mb-4">Las encontró el Investigador para esta lección.</p>
-                <SourceList sources={unit.sources} />
-              </section>
             </aside>
           </div>
         </div>
@@ -255,8 +270,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6">
-      <h2 id={`${id}-heading`} className={hideTitle ? "visually-hidden" : "heading text-[1.6rem]"}>
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24">
+      <h2 id={`${id}-heading`} className={hideTitle ? "visually-hidden" : "heading text-[1.7rem]"}>
         {title}
       </h2>
       {description && <p className="mt-2 text-ink-muted">{description}</p>}
@@ -268,7 +283,7 @@ function Section({
 function UnitPending({ unit, courseId }: { unit: UnitResponse; courseId: string }) {
   if (unit.status === "failed") {
     return (
-      <div role="alert" className="mt-10 max-w-3xl rounded-lg bg-danger-soft p-5 text-danger">
+      <div role="alert" className="mt-10 max-w-3xl rounded-lg border border-danger/40 bg-danger-soft p-5 text-danger">
         <p className="flex items-center gap-2 font-bold">
           <AlertIcon />
           No se pudo generar esta lección.
@@ -280,14 +295,14 @@ function UnitPending({ unit, courseId }: { unit: UnitResponse; courseId: string 
     );
   }
   return (
-    <div className="panel mt-10 max-w-3xl p-6">
+    <div className="ficha mt-10 max-w-3xl p-6">
       <p role="status" className="flex items-center gap-3 text-lg text-ink">
-        <Spinner label="Generando lección" />
+        <Spinner label="Preparando la lección" />
         {unit.status === "queued"
           ? "Esta lección está en cola. Se abrirá sola en cuanto esté lista."
           : "Los agentes están investigando, redactando y revisando esta lección…"}
       </p>
-      <progress className="progress-bar mt-4" aria-label="Generando lección" />
+      <progress className="progress-bar mt-4" aria-label="Preparando la lección" />
     </div>
   );
 }

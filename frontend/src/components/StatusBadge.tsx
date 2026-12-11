@@ -1,34 +1,22 @@
 import { type AnyStatus, STATUS_META, type StatusTone } from "@/lib/status";
-import { AlertIcon, CheckIcon, ClockIcon, XIcon } from "./Icons";
 import { Spinner } from "./Spinner";
 
+/** Lo terminado se sella con tinta; lo pendiente va a lápiz, punteado. */
 const TONE_CLASS: Record<StatusTone, string> = {
-  neutral: "bg-surface-muted text-ink-muted",
-  progress: "bg-brand-soft text-brand",
-  success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
-  danger: "bg-danger-soft text-danger",
+  neutral: "lapiz",
+  progress: "lapiz",
+  success: "text-sello",
+  warning: "text-warning",
+  danger: "text-danger",
 };
 
-/** Estado con texto + icono: nunca solo color. */
+/** Estado como sello de goma: siempre con texto, nunca solo color. */
 export function StatusBadge({ status, label }: { status: AnyStatus; label?: string }) {
   const meta = STATUS_META[status];
   const text = label ?? meta.label;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] leading-none font-bold whitespace-nowrap ${TONE_CLASS[meta.tone]}`}
-    >
-      {meta.tone === "progress" ? (
-        <Spinner label={text} className="[--size:0.8rem]" />
-      ) : meta.tone === "success" ? (
-        <CheckIcon />
-      ) : meta.tone === "danger" ? (
-        <XIcon />
-      ) : meta.tone === "warning" ? (
-        <AlertIcon />
-      ) : (
-        <ClockIcon />
-      )}
+    <span className={`sello ${TONE_CLASS[meta.tone]}`}>
+      {meta.tone === "progress" && <Spinner label={text} className="[--size:0.75rem]" />}
       <span aria-hidden={meta.tone === "progress" ? true : undefined}>{text}</span>
     </span>
   );

@@ -8,7 +8,7 @@ export default function NotFound() {
       <p className="mt-4 text-lg text-ink-muted">
         Puede que el enlace esté incompleto o que el curso pertenezca a otra sesión.
       </p>
-      <Link href="/" className="btn btn-primary mt-8">
+      <Link href="/" className="btn btn-sello mt-8">
         Volver al inicio
       </Link>
     </div>

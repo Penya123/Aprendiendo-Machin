@@ -15,7 +15,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggleScheme}
-      className="inline-grid size-10 place-items-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+      className="inline-grid size-10 place-items-center rounded-md text-cajon-ink-muted transition-colors hover:bg-cajon-2 hover:text-cajon-ink"
     >
       <span className="theme-toggle__to-dark">
         <MoonIcon />

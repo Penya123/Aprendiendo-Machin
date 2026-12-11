@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
+import { callNumber } from "@/lib/call-number";
 import type { CourseResponse } from "@/lib/contracts";
 import { rememberCourse } from "@/lib/recent-courses";
 import { COURSE_STATUS_LABEL, LEVEL_LABEL, isInProgress } from "@/lib/status";
@@ -39,38 +40,67 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
       </p>
 
       <nav aria-label="Ruta de navegación" className="meta">
-        <Link href="/" className="inline-flex items-center gap-1 hover:text-brand">
+        <Link href="/" transitionTypes={["nav-back"]} className="inline-flex min-h-11 items-center gap-1 hover:text-sello">
           <ChevronLeftIcon />
-          Todos los cursos
+          Nuevo curso
         </Link>
       </nav>
 
-      <header className="mt-6 max-w-3xl">
-        <h1 className="heading text-[clamp(2rem,1.4rem+2.4vw,3.1rem)] leading-[1.1]">{course.title ?? course.topic}</h1>
-        <p className="meta mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span>
-            {LEVEL_LABEL[course.level]}, {course.lessonCount} lecciones
-          </span>
-          {course.status !== "ready" && (
-            <StatusBadge status={course.status} label={`Curso ${COURSE_STATUS_LABEL[course.status].toLowerCase()}`} />
-          )}
-        </p>
+      {/* Frente del cajón: el portaetiquetas con la clasificación, el título y el resumen */}
+      <header className="cajon mt-3 grid gap-8 px-5 py-7 sm:px-9 sm:py-9 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-center">
+        <div className="min-w-0">
+        <h1 className="heading max-w-[22ch] text-[clamp(2.1rem,1.4rem+2.8vw,3.5rem)] leading-[1.06] text-cajon-ink">
+          {course.title ?? course.topic}
+        </h1>
         {course.summary ? (
-          <p className="mt-5 max-w-[60ch] font-serif text-[1.15rem] leading-relaxed text-ink">{course.summary}</p>
+          <p className="mt-4 max-w-[60ch] font-serif text-[1.15rem] leading-relaxed text-cajon-ink/90">{course.summary}</p>
         ) : (
-          <p className="mt-5 max-w-[60ch] font-serif text-[1.15rem] leading-relaxed text-ink-muted">
-            Estamos armando el plan del curso sobre «{course.topic}». Las lecciones aparecerán aquí en cuanto estén listas.
+          <p className="mt-4 max-w-[60ch] font-serif text-[1.15rem] leading-relaxed text-cajon-ink-muted">
+            Estamos armando el plan del curso sobre «{course.topic}». Las fichas aparecerán aquí en cuanto estén listas.
           </p>
         )}
+        <p className="dato mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-cajon-ink-muted">
+          <span>
+            {LEVEL_LABEL[course.level]} · {course.lessonCount} lecciones
+          </span>
+          {course.status !== "ready" && (
+            <span className="text-cajon-ink">
+              <StatusBadge status={course.status} label={`Curso ${COURSE_STATUS_LABEL[course.status].toLowerCase()}`} />
+            </span>
+          )}
+        </p>
         {firstOpen && (
-          <Link href={`/courses/${course.id}/units/${firstOpen.id}`} className="btn btn-primary mt-7">
+          <Link
+            href={`/courses/${course.id}/units/${firstOpen.id}`}
+            transitionTypes={["nav-forward"]}
+            className="btn btn-sello mt-7"
+          >
             Empezar la lección {firstOpen.position}
           </Link>
         )}
+        </div>
+
+        {/* Portaetiquetas del cajón: la clasificación del curso y el rango de sus fichas */}
+        <div aria-hidden="true" className="hidden justify-self-end lg:block">
+          <div className="rounded-md border-2 border-cajon-ink-muted/50 p-1.5">
+            <div className="px px-placa ficha flex w-52 flex-col items-center px-4 pt-4 pb-3 text-center">
+              <span className="dato text-[3.2rem] leading-none font-bold tracking-tight text-ink">
+                {callNumber(course.topic)}
+              </span>
+              <span className="dato mt-3 w-full border-t-2 border-sello pt-2 text-ink-muted">
+                {course.units.length > 0
+                  ? `${callNumber(course.topic, 1)} a ${callNumber(course.topic, course.units.length)}`
+                  : "Sin fichas aún"}
+              </span>
+            </div>
+          </div>
+          {/* Tirador del cajón */}
+          <div className="mx-auto mt-5 h-3.5 w-28 rounded-b-full border-2 border-t-0 border-cajon-ink-muted/50" />
+        </div>
       </header>
 
       {course.status === "failed" && (
-        <div role="alert" className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg bg-danger-soft p-4 text-danger">
+        <div role="alert" className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger">
           <AlertIcon className="mt-1 shrink-0" />
           <div>
             <p className="font-bold">No se pudo generar el curso.</p>
@@ -82,31 +112,31 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
         </div>
       )}
       {course.status === "partial" && (
-        <p className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg bg-warning-soft p-4 text-warning">
+        <p className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-warning">
           <AlertIcon className="mt-1 shrink-0" />
-          Algunas lecciones quedaron pendientes de revisión. Puedes estudiar las que están listas.
+          Algunas lecciones quedaron en revisión. Puedes estudiar las que están listas.
         </p>
       )}
 
       <div className="mt-12 @container">
-        <div className="grid gap-10 @4xl:grid-cols-[minmax(0,1fr)_21rem] @4xl:gap-14">
+        <div className="grid gap-10 @4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:gap-12">
           <section aria-labelledby="index-heading">
-            <h2 id="index-heading" className="heading text-xl">
-              Lecciones
+            <h2 id="index-heading" className="heading text-2xl">
+              Fichas del curso
             </h2>
-            <div className="mt-5">
+            <div className="mt-4">
               {course.units.length > 0 ? (
-                <CourseIndex courseId={course.id} units={course.units} />
+                <CourseIndex courseId={course.id} topic={course.topic} units={course.units} />
               ) : (
-                <p className="rounded-lg border border-dashed border-line-strong p-6 text-ink-muted">
-                  El índice aparecerá aquí en cuanto el Diseñador lo guarde.
+                <p className="rounded-lg border-2 border-dashed border-line-strong p-6 text-ink-muted">
+                  Las fichas aparecerán aquí en cuanto el Diseñador guarde el índice.
                 </p>
               )}
             </div>
           </section>
 
           {(generating || (course.events?.length ?? 0) > 0) && (
-            <aside className="@4xl:sticky @4xl:top-6 @4xl:self-start">
+            <aside className="@4xl:sticky @4xl:top-24 @4xl:self-start">
               <GenerationProgress course={course} />
             </aside>
           )}

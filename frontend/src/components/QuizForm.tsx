@@ -68,16 +68,18 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
   return (
     <form ref={formRef} onSubmit={handleSubmit} aria-busy={pending || undefined}>
       {result && (
-        <div className="panel mb-6 p-5 sm:p-6">
-          <h3 ref={summaryRef} tabIndex={-1} className="heading text-[1.6rem]">
-            <span className="marca">
+        <div className="ficha mb-6 p-5 sm:p-6">
+          <h3 ref={summaryRef} tabIndex={-1} className="heading flex flex-wrap items-center gap-x-4 gap-y-2 text-[1.6rem]">
+            <span
+              className={`sello sella text-[1.05rem] ${result.score.correct === result.score.total ? "text-success" : "text-sello"}`}
+            >
               {result.score.correct} de {result.score.total}
-            </span>{" "}
+            </span>
             correctas
           </h3>
           {failedObjectives.length > 0 ? (
             <div className="mt-4 flex items-start gap-3">
-              <TargetIcon className="mt-1 shrink-0 text-brand" />
+              <TargetIcon className="mt-1 shrink-0 text-sello" />
               <div>
                 <p className="text-ink">
                   {failedObjectives.length === 1
@@ -86,7 +88,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
                   <strong>{failedObjectives.map((o) => o.replace(/[.\s]+$/, "")).join("; ")}</strong>. El agente agregó una práctica enfocada en{" "}
                   {failedObjectives.length === 1 ? "ese error" : "cada uno"}.
                 </p>
-                <a href="#refuerzo" className="btn btn-sm btn-primary mt-4">
+                <a href="#refuerzo" className="btn btn-sm btn-sello mt-4">
                   Ir a la práctica de refuerzo
                 </a>
               </div>
@@ -105,30 +107,33 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           const errorId = `${baseId}-q${qi}-error`;
           const questionResult = resultsById.get(question.id);
           return (
-            <fieldset key={question.id} className="panel p-5 sm:p-6">
+            <fieldset key={question.id} className="ficha overflow-hidden pb-5 sm:pb-6">
               <legend className="float-left mb-4 w-full">
-                <span className="meta block">
-                  Pregunta {qi + 1} de {questions.length}
+                {/* Cabecera de la ficha de pregunta, con la raya roja */}
+                <span className="ficha-cabecera flex justify-between px-5 pt-3 pb-2 sm:px-6">
+                  <span className="dato text-ink-muted">
+                    Pregunta {qi + 1} de {questions.length}
+                  </span>
                 </span>
-                <span className="mt-1.5 block font-serif text-[1.25rem] leading-snug font-medium text-ink">
+                <span className="mt-4 block px-5 font-serif text-[1.25rem] leading-snug font-medium text-ink sm:px-6">
                   <InlineMarkdown sourceRefs={sourceRefs}>{question.prompt}</InlineMarkdown>
                 </span>
               </legend>
 
-              <div className="clear-both space-y-2">
+              <div className="clear-both space-y-2 px-5 sm:px-6">
                 {question.options.map((option) => {
                   const selected = selections[question.id] === option.id;
                   const isCorrectOption = questionResult?.correctOptionId === option.id;
                   const isWrongPick = questionResult && selected && !questionResult.isCorrect;
                   const tone = isCorrectOption
-                    ? "border-success bg-success-soft"
+                    ? "border-2 border-success bg-success-soft"
                     : isWrongPick
                       ? "border-danger bg-danger-soft"
-                      : "border-line has-checked:border-brand has-checked:bg-brand-soft hover:border-line-strong";
+                      : "border-line has-checked:border-sello has-checked:bg-sello-soft hover:border-line-strong";
                   return (
                     <label
                       key={option.id}
-                      className={`flex items-start gap-3 rounded-md border px-3.5 py-3 transition-colors ${graded ? "" : "cursor-pointer"} ${tone}`}
+                      className={`flex items-start gap-3 rounded-md border min-h-11 px-3.5 py-3 transition-colors ${graded ? "" : "cursor-pointer"} ${tone}`}
                     >
                       <input
                         type="radio"
@@ -161,13 +166,13 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
                 })}
               </div>
 
-              <p id={errorId} className="error-msg mt-3 items-center gap-1.5 text-sm text-danger">
+              <p id={errorId} className="error-msg mx-5 mt-3 sm:mx-6 items-center gap-1.5 text-sm text-danger">
                 <AlertIcon role="img" aria-label="Error" aria-hidden={false} />
                 Elige una respuesta para esta pregunta.
               </p>
 
               {questionResult && (
-                <p className="mt-4 rounded-md bg-surface-muted px-4 py-3 text-ink">
+                <p className="mx-5 mt-4 rounded-md bg-surface-muted px-4 py-3 text-ink sm:mx-6">
                   <strong className="me-1.5 font-bold">{questionResult.isCorrect ? "Bien:" : "Por qué:"}</strong>
                   <InlineMarkdown sourceRefs={sourceRefs}>{questionResult.explanation}</InlineMarkdown>
                 </p>
@@ -178,7 +183,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
       </div>
 
       {submitError && (
-        <p role="alert" className="mt-4 flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+        <p role="alert" className="mt-4 flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertIcon className="mt-0.5 shrink-0" />
           {submitError}
         </p>
@@ -197,7 +202,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           <button
             type="submit"
             disabled={pending}
-            className="btn btn-primary"
+            className="btn btn-sello"
           >
             {pending && <Spinner label="Calificando" />}
             {pending ? "Calificando…" : "Enviar respuestas"}

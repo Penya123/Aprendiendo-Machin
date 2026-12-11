@@ -5,7 +5,7 @@ import { AlertIcon } from "./Icons";
 export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => void }) {
   const notFound = error instanceof ApiError && error.status === 404;
   return (
-    <div role="alert" className="panel max-w-2xl p-6">
+    <div role="alert" className="ficha max-w-2xl p-6">
       <p className="heading flex items-center gap-2 text-2xl">
         <AlertIcon className="shrink-0 text-danger" />
         {notFound ? "No encontramos este contenido" : "No se pudo cargar"}
@@ -17,7 +17,7 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
         {onRetry && !notFound && (
-          <button type="button" onClick={onRetry} className="btn btn-sm btn-primary">
+          <button type="button" onClick={onRetry} className="btn btn-sm btn-sello">
             Reintentar
           </button>
         )}
