@@ -1,9 +1,12 @@
-import { generateUnit, planCourse, settleCourse, type WorkflowDeps } from "./generate-course";
+import { generateUnit, planCourse, settleCourse, type WorkflowDeps as CourseWorkflowDeps } from "./generate-course";
+import { generateReinforcement, type ReinforcementWorkflowDeps } from "./generate-reinforcement";
 import type { Job } from "./queue";
+
+export type WorkflowDeps = CourseWorkflowDeps & ReinforcementWorkflowDeps;
 
 /**
  * Ejecuta un mensaje de la cola. Lo usan la cola local y, después, el worker de SQS.
- * Tras el último intento deja el curso o la unidad en failed: el frontend sondea
+ * Tras el último intento deja el curso, la unidad o la práctica en failed: el frontend sondea
  * mientras algo siga en queued o generating.
  */
 export async function processJob(
@@ -13,7 +16,8 @@ export async function processJob(
 ): Promise<void> {
   try {
     if (job.type === "plan") await planCourse(job.courseId, deps);
-    else await generateUnit(job.unitId, deps);
+    else if (job.type === "unit") await generateUnit(job.unitId, deps);
+    else await generateReinforcement(job.reinforcementId, deps);
   } catch (error) {
     if (lastAttempt) await closeAsFailed(job, deps);
     else await announceRetry(job, deps);
@@ -22,7 +26,7 @@ export async function processJob(
 }
 
 async function closeAsFailed(job: Job, deps: WorkflowDeps): Promise<void> {
-  const { courses, units, events } = deps;
+  const { courses, units, reinforcements, events } = deps;
   if (job.type === "plan") {
     await courses.fail(job.courseId, "No se pudo preparar el curso. Inténtalo de nuevo.");
     await events.add({
@@ -30,6 +34,20 @@ async function closeAsFailed(job: Job, deps: WorkflowDeps): Promise<void> {
       agent: "system",
       step: "error",
       message: "No se pudo preparar el curso",
+    });
+    return;
+  }
+  if (job.type === "reinforcement") {
+    await reinforcements.fail(job.reinforcementId, "No se pudo preparar la práctica.");
+    const practice = await reinforcements.findForWorkflow(job.reinforcementId);
+    if (!practice) return;
+    await events.add({
+      courseId: practice.courseId,
+      unitId: practice.unitId,
+      reinforcementId: practice.id,
+      agent: "system",
+      step: "error",
+      message: "No se pudo preparar la práctica de refuerzo",
     });
     return;
   }
@@ -46,7 +64,20 @@ async function closeAsFailed(job: Job, deps: WorkflowDeps): Promise<void> {
   await settleCourse(unit.courseId, deps);
 }
 
-async function announceRetry(job: Job, { units, events }: WorkflowDeps): Promise<void> {
+async function announceRetry(job: Job, { units, reinforcements, events }: WorkflowDeps): Promise<void> {
+  if (job.type === "reinforcement") {
+    const practice = await reinforcements.findForWorkflow(job.reinforcementId).catch(() => null);
+    if (!practice) return;
+    await events.add({
+      courseId: practice.courseId,
+      unitId: practice.unitId,
+      reinforcementId: practice.id,
+      agent: "system",
+      step: "retry",
+      message: "Reintentando la práctica de refuerzo",
+    });
+    return;
+  }
   const unit = job.type === "unit" ? await units.findForWorkflow(job.unitId).catch(() => null) : null;
   const courseId = job.type === "plan" ? job.courseId : unit?.courseId;
   if (!courseId) return;

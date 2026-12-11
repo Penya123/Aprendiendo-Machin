@@ -160,7 +160,7 @@ backend/                          # BACKEND · API + worker en AWS
       trigger-reinforcement.ts
     db/
       supabase/admin.ts           # cliente con SUPABASE_SECRET_KEY
-      repositories/               # courses.ts, units.ts, attempts.ts, events.ts
+      repositories/               # courses.ts, units.ts, attempts.ts, reinforcements.ts, events.ts
 e2e/                              # EVALUACIÓN, Playwright del recorrido (contra las URLs desplegadas o locales)
 deska-panel/                      # bono, después: panel.json + HTML/JS
 ```
@@ -275,6 +275,11 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 | `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
 | `backend/` · agentes reales | Planear, investigar, redactar y revisar están conectados al workflow. `AGENTS=real` usa el planificador real; `mock` conserva el simulado. El refuerzo y su revisión están exportados y disponibles en `agents.reforzar`; Evaluación conecta su ruta y guardado. |
 | AWS y despliegue automático de Vercel | Pendiente. El frontend está publicado en https://aprendiendo-frontend-pied.vercel.app en modo demo. |
+| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo editorial inspirado en el Deskathon (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. |
+| `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, calificar el quiz, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
+| `backend/` · quiz y refuerzo | Escritos: `POST /api/units/:unitId/quiz-attempts` califica en código, guarda el intento y encola una práctica por objetivo fallado. Probado con la base de datos simulada. |
+| `backend/` · agentes reales | Planear, investigar, redactar, revisar y reforzar están conectados al workflow. `AGENTS=real` usa los agentes reales; `mock`, los simulados. |
+| Despliegue | **Vercel:** conectado al repo; despliega `main` y las ramas. El sitio https://aprendiendo-frontend-pied.vercel.app sigue en modo demo: falta definir `NEXT_PUBLIC_API_URL` y confirmar el dominio final. **AWS:** hay una EC2 con el código. Faltan el arranque en producción, HTTPS y las variables. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
 **Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos. En `frontend/`, `typecheck` ejecuta `next typegen && tsc --noEmit` para validar también los tipos de rutas.
@@ -304,6 +309,9 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 - Todo termina en un estado final. Cada trabajo tiene 2 intentos; después, la unidad o el curso pasa a `failed`. Si no, el frontend sondearía para siempre.
 - Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección. Si persiste, la lección queda en `needs_review`.
 - **Las lecciones en `needs_review` se muestran con un aviso**, no se ocultan: así lo implementan la API y el frontend. Si el equipo prefiere publicar solo las aprobadas, se cambia en `isReadable` (`backend/src/db/repositories/units.ts`) y `canOpenUnit` (`frontend/src/components/CourseIndex.tsx`).
+- **Refuerzo:** hay una sola práctica por alumno, unidad y objetivo. Repetir el mismo error devuelve la que ya existe; solo se vuelve a generar si quedó en `failed`. El Revisor tiene una ronda de corrección y no se buscan fuentes nuevas.
+- Si la lección está en `needs_review`, su práctica también queda en `needs_review` aunque el Revisor la apruebe, porque se revisa contra esa lección.
+- Si la cola falla al pedir la práctica, el alumno recibe su calificación y la práctica aparece en `failed`.
 - Los errores técnicos se quedan en la consola del servidor; el alumno ve un mensaje corto.
 
 **Probar el backend en local**
@@ -313,12 +321,12 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 3. `npm run dev -w backend` arranca la API y el worker en `http://localhost:8787`. `GET /health` comprueba que responde.
 4. En `frontend/.env.local`, definir `NEXT_PUBLIC_API_URL=http://localhost:8787` y las dos variables públicas de Supabase; luego `npm run dev -w frontend`.
 
-La cola local vive en memoria. Al reiniciar, la API retoma los cursos que esa misma máquina dejó a medias.
+La cola local vive en memoria. Al reiniciar, la API retoma los cursos y las prácticas que esa misma máquina dejó a medias.
 
 **Siguiente para cada rol**
 
 - **Agentes:** `planearCurso({ topic, level, lessonCount })` ya usa `planSchema` y se conecta a `createRealAgents().planear`. Si la cantidad difiere, lanza `CoursePlanError` (`expected`, `actual`) y el workflow puede reintentar. `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo` reutilizan los contratos compartidos; la firma y ejemplos están en `backend/src/agents/README.md`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
-- **Evaluación:** crear `backend/src/http/routes/quiz-attempts.ts`. Aceptar intentos con la unidad en `ready` o `needs_review` (si no, `unit_not_ready`), comprobar que la unidad es del alumno y guardar el intento en un solo `insert`. Al repetir un error, reutilizar la fila de `reinforcements` y volver a generarla si estaba en `failed`.
+- **Evaluación:** la ruta del quiz ya existe (`backend/src/http/routes/quiz-attempts.ts`, con `backend/src/evaluation/`). Sigue probar el recorrido real con «Punteros en C» y un segundo tema, y preparar el guion y la grabación.
 - **Frontend:** en `use-polled-resource.ts`, seguir sondeando tras un fallo de red o un 5xx; hoy una sola consulta fallida congela la pantalla. Hecho: `typecheck` ya es `next typegen && tsc --noEmit` y las marcas `[S1]` de ejercicios, quiz y refuerzo se enlazan o se ocultan.
 
 ## Contexto actualizado de Agentes e investigación
@@ -428,12 +436,12 @@ en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
 - `generarRefuerzo` hace una redacción y una revisión, y devuelve
   `{ reinforcement, review }`, incluidos borradores rechazados y correcciones.
   Está conectado como `createRealAgents().reforzar`; el mock tiene su equivalente
-  explícitamente simulado. No califica, guarda intentos ni modifica la ruta del quiz.
+  explícitamente simulado. No califica ni guarda intentos: eso lo hace la ruta del quiz.
 - El Revisor comprueba el objetivo, la confusión, la solución y el respaldo en
   la lección o sus fragmentos. Reutiliza `reviewSchema` y la protección contra
   aprobaciones contradictorias. `target=lesson` señala título/contenido del refuerzo;
   `exercise` señala enunciado, pistas o solución; `citations` señala fuentes.
-- Evaluación conecta la ruta, la cola y la persistencia, y aplica la ronda de
+- La ruta, la cola y la persistencia ya están conectadas en `workflows/generate-reinforcement.ts`, con una ronda de
   corrección antes de `needs_review` si hace falta. La firma, el ejemplo completo
   de entrada/salida sintético y el manejo de rechazos están en
   `backend/src/agents/README.md` y `examples/reinforcement-fixture.ts` dentro del módulo.

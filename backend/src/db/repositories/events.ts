@@ -5,6 +5,7 @@ import { unwrap } from "../supabase/admin";
 export interface NewEvent {
   courseId: string;
   unitId?: string;
+  reinforcementId?: string;
   agent: WorkflowAgent;
   step: WorkflowStep;
   /** Texto corto que ve el alumno. Sin razonamiento del modelo ni errores técnicos. */
@@ -20,6 +21,7 @@ export function createEventRepository(db: SupabaseClient) {
       const { error } = await db.from("workflow_events").insert({
         course_id: event.courseId,
         unit_id: event.unitId ?? null,
+        reinforcement_id: event.reinforcementId ?? null,
         agent: event.agent,
         step: event.step,
         message: event.message,

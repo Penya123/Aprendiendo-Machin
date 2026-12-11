@@ -1,7 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Reinforcement, Review } from "@deskathon/contracts";
 import { planFixture } from "@deskathon/contracts/fixtures";
-import { generarRefuerzo, investigarLeccion, planearCurso, redactarLeccion, revisarLeccion } from "../agents";
+import {
+  generarRefuerzo,
+  investigarLeccion,
+  planearCurso,
+  redactarLeccion,
+  redactarRefuerzo,
+  revisarLeccion,
+  revisarRefuerzo,
+  type AgentOptions,
+  type ReinforcementInput,
+  type ReinforcementResult,
+} from "../agents";
 
 /** Agentes que usa el workflow. Las firmas son las del módulo backend/src/agents. */
 export interface Agents {
@@ -11,6 +23,19 @@ export interface Agents {
   redactar: typeof redactarLeccion;
   revisar: typeof revisarLeccion;
   reforzar: typeof generarRefuerzo;
+  /** Corrige una práctica rechazada y la vuelve a revisar. */
+  corregirRefuerzo: typeof corregirRefuerzo;
+}
+
+async function corregirRefuerzo(
+  { previousReinforcement, review, ...input }: ReinforcementInput & {
+    previousReinforcement: Reinforcement;
+    review: Review;
+  },
+  options: AgentOptions = {},
+): Promise<ReinforcementResult> {
+  const reinforcement = await redactarRefuerzo({ ...input, previousReinforcement, review }, options);
+  return { reinforcement, review: await revisarRefuerzo({ ...input, reinforcement }, options) };
 }
 
 /** Planificación, búsqueda, redacción y revisión reales. */
@@ -24,6 +49,7 @@ export function createRealAgents(): Agents {
     redactar: redactarLeccion,
     revisar: revisarLeccion,
     reforzar: generarRefuerzo,
+    corregirRefuerzo,
   };
 }
 
@@ -32,7 +58,7 @@ export function createRealAgents(): Agents {
  * Sirven para probar la API, la cola y la persistencia. No usarlos en la grabación.
  */
 export function createMockAgents({ delayMs = 1200 } = {}): Agents {
-  return {
+  const mock: Agents = {
     async planear({ topic, lessonCount }) {
       await sleep(delayMs);
       if (/puntero/i.test(topic) && lessonCount === planFixture.units.length) return planFixture;
@@ -117,5 +143,8 @@ export function createMockAgents({ delayMs = 1200 } = {}): Agents {
         review: { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] },
       };
     },
+
+    corregirRefuerzo: (input) => mock.reforzar(input),
   };
+  return mock;
 }

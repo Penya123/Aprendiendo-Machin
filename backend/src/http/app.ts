@@ -4,9 +4,10 @@ import { cors } from "hono/cors";
 import { HttpError } from "./errors";
 import { requireUser, type VerifyToken } from "./middleware/auth";
 import { courseRoutes, type CourseRoutesDeps } from "./routes/courses";
+import { quizAttemptRoutes, type QuizAttemptRoutesDeps } from "./routes/quiz-attempts";
 import { unitRoutes, type UnitRoutesDeps } from "./routes/units";
 
-export interface AppDeps extends CourseRoutesDeps, UnitRoutesDeps {
+export interface AppDeps extends CourseRoutesDeps, UnitRoutesDeps, QuizAttemptRoutesDeps {
   verifyToken: VerifyToken;
   corsOrigins: string[];
 }
@@ -27,6 +28,7 @@ export function createApp(deps: AppDeps) {
   app.use("/api/*", requireUser(deps.verifyToken));
   app.route("/api/courses", courseRoutes(deps));
   app.route("/api/units", unitRoutes(deps));
+  app.route("/api/units", quizAttemptRoutes(deps));
 
   app.notFound((c) =>
     c.json<ApiError>({ error: { code: "not_found", message: "Esa ruta no existe." } }, 404),
