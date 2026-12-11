@@ -9,16 +9,8 @@ import {
   type UnitStatus,
 } from "@deskathon/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ResearchedSource } from "../../agents";
 import { unwrap } from "../supabase/admin";
-
-/** Fuente recuperada, con el ref (S1, S2…) que le asignó la app. */
-export interface RetrievedSource {
-  ref: string;
-  title: string;
-  url: string;
-  excerpts: string[];
-  query: string;
-}
 
 export interface WorkflowUnit {
   id: string;
@@ -33,7 +25,7 @@ export interface WorkflowUnit {
 export interface UnitContent {
   status: "ready" | "needs_review";
   lesson: Lesson;
-  sources: RetrievedSource[];
+  sources: ResearchedSource[];
   review: Review;
 }
 
@@ -210,11 +202,16 @@ export function createUnitRepository(db: SupabaseClient) {
       unwrap(await db.from("sources").delete().eq("unit_id", unitId)); // borra también las citas
       unwrap(await db.from("questions").delete().eq("unit_id", unitId)); // y opciones y respuestas
 
-      const sourceIds = new Map(sources.map((source) => [source.ref, randomUUID() as string]));
+      // Se conservan los IDs y refs que asignó el Investigador.
+      const sourceIds = new Map(sources.map((source) => [source.ref, source.id]));
       unwrap(
-        await db
-          .from("sources")
-          .insert(sources.map((source) => ({ id: sourceIds.get(source.ref), unit_id: unitId, ...source }))),
+        await db.from("sources").insert(
+          sources.map(({ retrievedAt, ...source }) => ({
+            ...source,
+            unit_id: unitId,
+            retrieved_at: retrievedAt,
+          })),
+        ),
       );
 
       const citations = lesson.citations.filter((citation) => sourceIds.has(citation.sourceRef));

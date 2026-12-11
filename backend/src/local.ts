@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 import { serve } from "@hono/node-server";
-import { createMockAgents } from "./agents/mock";
 import { loadConfig } from "./config";
 import { createCourseRepository } from "./db/repositories/courses";
 import { createEventRepository } from "./db/repositories/events";
@@ -9,6 +8,7 @@ import { createUnitRepository } from "./db/repositories/units";
 import { createAdminClient } from "./db/supabase/admin";
 import { createApp } from "./http/app";
 import { createTokenVerifier } from "./http/middleware/auth";
+import { createMockAgents, createRealAgents } from "./workflows/agents";
 import type { WorkflowDeps } from "./workflows/generate-course";
 import { processJob } from "./workflows/process-job";
 import { createLocalQueue } from "./workflows/queue";
@@ -24,7 +24,7 @@ const idPrefix = `local-${machine}-`;
 
 const queue = createLocalQueue((job, delivery) => processJob(job, delivery, deps), { idPrefix });
 const deps: WorkflowDeps = {
-  agents: createMockAgents(),
+  agents: config.AGENTS === "real" ? createRealAgents() : createMockAgents(),
   courses,
   units,
   events: createEventRepository(db),
@@ -40,7 +40,12 @@ const app = createApp({
 });
 
 serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
-  console.log(`API local en http://localhost:${port} con agentes SIMULADOS`);
+  console.log(`API local en http://localhost:${port}`);
+  console.log(
+    config.AGENTS === "real"
+      ? "Agentes REALES (consumen AI Gateway); el plan del curso todavía es SIMULADO"
+      : "Agentes SIMULADOS; usa AGENTS=real en backend/.env para los reales",
+  );
 });
 
 // La cola vive en memoria: al reiniciar, retoma los cursos que esta máquina dejó a medias.

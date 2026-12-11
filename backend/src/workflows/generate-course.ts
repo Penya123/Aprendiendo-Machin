@@ -1,9 +1,10 @@
 import type { Lesson, Review, WorkflowAgent, WorkflowStep } from "@deskathon/contracts";
-import type { Agents, AgentSource, UnitContext } from "../agents/types";
+import { LessonEvidenceError, type LessonInput } from "../agents";
+import { mergeResearch } from "../agents/examples/lesson-flow";
 import type { CourseRepository } from "../db/repositories/courses";
 import type { EventRepository } from "../db/repositories/events";
-import type { RetrievedSource, UnitRepository } from "../db/repositories/units";
-import { findUnknownRefs } from "../lib/citations";
+import type { UnitRepository } from "../db/repositories/units";
+import type { Agents } from "./agents";
 import type { JobQueue } from "./queue";
 
 export interface WorkflowDeps {
@@ -39,7 +40,7 @@ export async function planCourse(courseId: string, deps: WorkflowDeps): Promise<
       step: "plan",
       message: `Planeando un índice de ${course.lessonCount} lecciones`,
     });
-    const plan = await agents.plan(course);
+    const plan = await agents.planear(course);
     if (plan.units.length !== course.lessonCount) {
       throw new Error(`El plan trae ${plan.units.length} unidades y se pidieron ${course.lessonCount}`);
     }
@@ -66,83 +67,77 @@ export async function generateUnit(unitId: string, deps: WorkflowDeps): Promise<
   const log = (agent: WorkflowAgent, step: WorkflowStep, message: string) =>
     events.add({ courseId: unit.courseId, unitId, agent, step, message });
 
-  const context: UnitContext = {
+  const input: LessonInput = {
     topic: unit.course.topic,
     level: unit.course.level,
     title: unit.title,
     objective: unit.objective,
-    outline: (await units.listByCourse(unit.courseId)).map((item) => item.title),
   };
 
-  const sources: RetrievedSource[] = [];
-  async function research(missingEvidence: string | null) {
-    await log("researcher", "research", `Buscando ${missingEvidence ? "más " : ""}fuentes para ${lesson}`);
-    const { query, results } = await agents.research({ unit: context, missingEvidence });
-    const before = sources.length;
-    for (const result of results) {
-      if (!/^https?:\/\//i.test(result.url) || sources.some((source) => source.url === result.url)) continue;
-      sources.push({ ...result, query, ref: `S${sources.length + 1}` });
-    }
-    const added = sources.length - before;
-    await log(
-      "researcher",
-      "research",
-      added === 1 ? `1 fuente encontrada para ${lesson}` : `${added} fuentes encontradas para ${lesson}`,
-    );
-  }
+  await log("researcher", "research", `Buscando fuentes para ${lesson}`);
+  let research = await agents.investigar(input);
+  await log("researcher", "research", `${countSources(research.sources.length)} para ${lesson}`);
 
-  await research(null);
-  if (sources.length === 0) await research(unit.objective);
-  if (sources.length === 0) throw new Error("La búsqueda no devolvió fuentes");
-
-  const forAgents = (): AgentSource[] => sources.map(({ query: _query, ...source }) => source);
-  let revision: { draft: Lesson; review: Review } | null = null;
+  let previousLesson: Lesson | undefined;
+  let previousReview: Review | undefined;
 
   for (let round = 0; ; round += 1) {
     await log("designer", "draft", round === 0 ? `Redactando ${lesson}` : `Corrigiendo ${lesson}`);
-    const draft: Lesson = await agents.draft({ unit: context, sources: forAgents(), revision });
-
-    await log("reviewer", "review", `Comprobando ${lesson} con sus fuentes`);
-    const review = withCitationCheck(
-      await agents.review({ unit: context, draft, sources: forAgents() }),
-      findUnknownRefs(draft, sources),
-    );
+    let draft: Lesson;
+    let review: Review;
+    try {
+      draft = await agents.redactar({ ...input, sources: research.sources, previousLesson, review: previousReview });
+      await log("reviewer", "review", `Comprobando ${lesson} con sus fuentes`);
+      review = await agents.revisar({ ...input, lesson: draft, sources: research.sources });
+      if (!review.approved) await log("reviewer", "review", `El Revisor encontró observaciones en ${lesson}`);
+    } catch (error) {
+      if (!(error instanceof LessonEvidenceError)) throw error;
+      // Citas inválidas: las detecta la app, no el Revisor. Cuentan como una ronda.
+      draft = error.lesson;
+      review = {
+        approved: false,
+        needsMoreEvidence: false,
+        missingEvidence: null,
+        corrections: error.corrections,
+      };
+      await log("system", "review", `Hay citas sin respaldo válido en ${lesson}`);
+    }
 
     if (review.approved || round >= MAX_REVISIONS) {
       const status = review.approved ? "ready" : "needs_review";
-      await units.saveContent(unitId, { status, lesson: draft, sources, review });
+      await units.saveContent(unitId, { status, lesson: draft, sources: research.sources, review });
       await log(
         "system",
         "save",
         review.approved
           ? `Lección ${unit.position} lista`
-          : `Lección ${unit.position} guardada con observaciones del Revisor`,
+          : `Lección ${unit.position} guardada con observaciones pendientes`,
       );
       return settleCourse(unit.courseId, deps);
     }
 
-    await log("reviewer", "review", `El Revisor pidió correcciones en ${lesson}`);
     await units.setRevisionRound(unitId, round + 1);
-    if (review.needsMoreEvidence) await research(review.missingEvidence ?? unit.objective);
-    revision = { draft, review };
+    if (review.needsMoreEvidence) {
+      await log("researcher", "research", `Buscando más fuentes para ${lesson}`);
+      try {
+        const before = research.sources.length;
+        const additional = await agents.investigar({ ...input, missingEvidence: review.missingEvidence });
+        research = mergeResearch(research, additional);
+        const added = research.sources.length - before;
+        await log("researcher", "research", `${countSources(added, "nueva")} para ${lesson}`);
+      } catch (error) {
+        // La corrección sigue con las fuentes que ya había: no se pierde el borrador.
+        console.error("Falló la búsqueda adicional:", error instanceof Error ? error.stack : error);
+        await log("researcher", "research", `No se encontró más evidencia para ${lesson}`);
+      }
+    }
+    previousLesson = draft;
+    previousReview = review;
   }
 }
 
-/** Una cita a una fuente inexistente impide aprobar, diga lo que diga el Revisor. */
-function withCitationCheck(review: Review, unknownRefs: string[]): Review {
-  if (unknownRefs.length === 0) return review;
-  return {
-    ...review,
-    approved: false,
-    corrections: [
-      ...review.corrections,
-      {
-        target: "citations",
-        issue: `Cita fuentes que no existen: ${unknownRefs.join(", ")}`,
-        suggestion: "Usa solo los ref de las fuentes recibidas.",
-      },
-    ],
-  };
+function countSources(count: number, adjective = "encontrada"): string {
+  return count === 1 ? `1 fuente ${adjective}` : `${count} fuentes ${adjective}s`;
 }
 
 export async function settleCourse(

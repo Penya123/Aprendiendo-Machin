@@ -13,6 +13,7 @@ const envSchema = z.object({
         .filter(Boolean),
     ),
   PORT: z.coerce.number().int().default(8787),
+  AGENTS: z.enum(["mock", "real"]).default("mock"),
 });
 export type Config = z.infer<typeof envSchema>;
 

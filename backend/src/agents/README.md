@@ -12,8 +12,8 @@ npm run typecheck
 npm test
 ```
 
-El entorno proporciona Node.js 24 y npm. `backend/package.json` es el arranque
-mínimo del workspace para este módulo; todavía no configura la API ni el worker.
+El entorno proporciona Node.js 24 y npm. La API y el workflow del mismo workspace
+usan estas funciones desde `backend/src/workflows/agents.ts`.
 
 ## Investigación
 

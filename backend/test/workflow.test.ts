@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import type { CourseStatus, Review, UnitStatus } from "@deskathon/contracts";
-import { createMockAgents } from "../src/agents/mock";
-import type { Agents } from "../src/agents/types";
+import { LessonEvidenceError } from "../src/agents";
 import { finalStatus } from "../src/db/repositories/courses";
 import type { UnitContent } from "../src/db/repositories/units";
+import { createMockAgents, type Agents } from "../src/workflows/agents";
 import type { WorkflowDeps } from "../src/workflows/generate-course";
 import { processJob } from "../src/workflows/process-job";
 import { createLocalQueue } from "../src/workflows/queue";
@@ -86,18 +86,18 @@ test("genera las tres lecciones y cierra el curso", async (t) => {
   assert.equal(events.at(-1), "save: Curso completo");
 });
 
-test("si falta evidencia vuelve al Investigador y aprueba en la segunda ronda", async (t) => {
+test("si falta evidencia vuelve al Investigador y conserva las fuentes anteriores", async (t) => {
   let searches = 0;
   const { units } = await runCourse(t, (mock) => ({
-    research: async (input) => {
-      const found = await mock.research(input);
-      if (input.missingEvidence === null) return found;
+    investigar: async (input) => {
+      const found = await mock.investigar(input);
+      if (!input.missingEvidence) return found;
       searches += 1;
       assert.equal(input.missingEvidence, "Aritmética de punteros");
-      // Una fuente repetida no recibe otro ref.
-      return { ...found, results: [found.results[0]!, { title: "Nueva", url: "https://nueva.test", excerpts: [] }] };
+      const [repeated, other] = found.sources;
+      return { searchIds: ["otra"], sources: [repeated!, { ...other!, url: "https://nueva.test" }] };
     },
-    review: async ({ sources }) =>
+    revisar: async ({ sources }) =>
       sources.length === 2
         ? rejected({ needsMoreEvidence: true, missingEvidence: "Aritmética de punteros" })
         : { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] },
@@ -110,33 +110,49 @@ test("si falta evidencia vuelve al Investigador y aprueba en la segunda ronda", 
   }
 });
 
-test("una cita a una fuente inexistente no se aprueba aunque el Revisor la acepte", async (t) => {
-  let drafts = 0;
+test("si la búsqueda adicional falla, la corrección sigue con las fuentes que había", async (t) => {
+  const { units, events } = await runCourse(t, (mock) => ({
+    investigar: async (input) => {
+      if (input.missingEvidence) throw new Error("sin resultados");
+      return mock.investigar(input);
+    },
+    revisar: async () => rejected({ needsMoreEvidence: true, missingEvidence: "Más detalle" }),
+  }));
+  assert.deepEqual(units.map((unit) => unit.status), ["needs_review", "needs_review", "needs_review"]);
+  assert.equal(units[0]!.content!.sources.length, 2);
+  assert.ok(events.includes("research: No se encontró más evidencia para la lección 1"));
+});
+
+test("las citas inválidas se corrigen una vez y, si persisten, queda en needs_review", async (t) => {
+  let calls = 0;
   const { course, units } = await runCourse(t, (mock) => ({
-    draft: async (input) => {
-      drafts += 1;
-      const draft = await mock.draft(input);
-      return input.unit.title === "Qué es un puntero"
-        ? { ...draft, lessonMarkdown: "Dato sin respaldo [S9]" }
-        : draft;
+    redactar: async (input) => {
+      const draft = await mock.redactar(input);
+      if (input.title !== "Qué es un puntero") return draft;
+      calls += 1;
+      if (calls === 2) assert.match(JSON.stringify(input.review), /S9/);
+      throw new LessonEvidenceError(
+        [{ target: "citations", issue: "El marcador [S9] no tiene fuente", suggestion: "Quitarlo" }],
+        draft,
+      );
     },
   }));
+  assert.equal(calls, 2);
   assert.equal(course.status, "partial");
   assert.deepEqual(units.map((unit) => unit.status), ["needs_review", "ready", "ready"]);
-  assert.equal(drafts, 4); // una sola ronda de corrección
   assert.match(JSON.stringify(units[0]!.content!.review), /S9/);
 });
 
 test("un fallo pasajero se reintenta; uno permanente deja la unidad en failed", async (t) => {
   let failedOnce = false;
   const { course, units, events } = await runCourse(t, (mock) => ({
-    draft: async (input) => {
-      if (input.unit.title === "Punteros y funciones") throw new Error("modelo caído");
-      if (input.unit.title === "Qué es un puntero" && !failedOnce) {
+    redactar: async (input) => {
+      if (input.title === "Punteros y funciones") throw new Error("modelo caído");
+      if (input.title === "Qué es un puntero" && !failedOnce) {
         failedOnce = true;
         throw new Error("modelo caído");
       }
-      return mock.draft(input);
+      return mock.redactar(input);
     },
   }));
   assert.equal(course.status, "partial");
@@ -148,7 +164,7 @@ test("un fallo pasajero se reintenta; uno permanente deja la unidad en failed", 
 
 test("si el plan falla o no trae las lecciones pedidas, el curso queda en failed", async (t) => {
   const { course, units } = await runCourse(t, (mock) => ({
-    plan: async (input) => ({ ...(await mock.plan(input)), units: [] }),
+    planear: async (input) => ({ ...(await mock.planear(input)), units: [] }),
   }));
   assert.equal(course.status, "failed");
   assert.equal(units.length, 0);
