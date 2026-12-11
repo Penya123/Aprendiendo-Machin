@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // El paquete de contratos se publica como TypeScript sin compilar.
+  transpilePackages: ["@deskathon/contracts"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

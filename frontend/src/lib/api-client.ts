@@ -3,8 +3,8 @@
 import type {
   CourseResponse,
   CreateCourseResponse,
-  QuizAttemptRequest,
-  QuizAttemptResponse,
+  CreateQuizAttemptRequest,
+  CreateQuizAttemptResponse,
   UnitResponse,
 } from "./contracts";
 import { ApiError } from "./api-error";
@@ -18,7 +18,7 @@ export interface Api {
   createCourse(topic: string): Promise<CreateCourseResponse>;
   getCourse(courseId: string): Promise<CourseResponse>;
   getUnit(unitId: string): Promise<UnitResponse>;
-  submitQuizAttempt(unitId: string, body: QuizAttemptRequest): Promise<QuizAttemptResponse>;
+  submitQuizAttempt(unitId: string, body: CreateQuizAttemptRequest): Promise<CreateQuizAttemptResponse>;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -41,8 +41,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     let message = `Error ${response.status}`;
     try {
-      const body = (await response.json()) as { error?: string; message?: string };
-      message = body.error ?? body.message ?? message;
+      // apiErrorSchema: { error: { code, message } }
+      const body = (await response.json()) as { error?: { code?: string; message?: string } };
+      message = body.error?.message ?? message;
     } catch {
       /* respuesta sin JSON */
     }
@@ -60,7 +61,7 @@ const httpApi: Api = {
   getCourse: (courseId) => request<CourseResponse>(`/api/courses/${encodeURIComponent(courseId)}`),
   getUnit: (unitId) => request<UnitResponse>(`/api/units/${encodeURIComponent(unitId)}`),
   submitQuizAttempt: (unitId, body) =>
-    request<QuizAttemptResponse>(`/api/units/${encodeURIComponent(unitId)}/quiz-attempts`, {
+    request<CreateQuizAttemptResponse>(`/api/units/${encodeURIComponent(unitId)}/quiz-attempts`, {
       method: "POST",
       body: JSON.stringify(body),
     }),

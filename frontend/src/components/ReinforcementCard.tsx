@@ -36,7 +36,7 @@ export function ReinforcementCard({ reinforcement }: { reinforcement: Reinforcem
         {failed && (
           <p className="flex items-start gap-2 rounded-lg bg-danger-soft p-3 text-sm text-danger">
             <AlertIcon className="mt-0.5 shrink-0" />
-            {reinforcement.error ?? "Inténtalo de nuevo respondiendo el quiz otra vez."}
+            No se pudo preparar esta práctica. Vuelve a responder el quiz para intentarlo otra vez.
           </p>
         )}
 

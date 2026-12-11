@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, use } from "react";
 import { api } from "@/lib/api-client";
-import type { CourseResponse, QuizAttemptResponse, UnitResponse } from "@/lib/contracts";
+import type { CourseResponse, CreateQuizAttemptResponse, UnitResponse } from "@/lib/contracts";
 import { isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
 import { CitationList } from "./CitationList";
@@ -39,25 +39,21 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
   const readable = unit.status === "ready" || unit.status === "needs_review";
   const sourceRefs = unit.sources.map((s) => s.ref);
 
-  function handleGraded(result: QuizAttemptResponse) {
+  function handleGraded(response: CreateQuizAttemptResponse) {
     setData((current) => {
       if (!current) return current;
-      const reinforcements = [...current.reinforcements];
-      if (result.reinforcement && result.failedObjective) {
-        const placeholder = {
-          id: result.reinforcement.id,
-          objective: result.failedObjective,
-          status: result.reinforcement.status,
-          title: null,
-          contentMarkdown: null,
-          exercise: null,
-          error: null,
-        };
-        const index = reinforcements.findIndex((r) => r.id === placeholder.id);
-        if (index >= 0) reinforcements[index] = placeholder;
-        else reinforcements.push(placeholder);
-      }
-      return { ...current, lastAttempt: result, reinforcements };
+      // Una práctica por objetivo fallado: reemplazar por id o agregar.
+      const byId = new Map(current.reinforcements.map((r) => [r.id, r]));
+      response.reinforcements.forEach((r) => byId.set(r.id, r));
+      // latestResult junta la última respuesta a cada pregunta.
+      const merged = new Map(current.latestResult?.results.map((r) => [r.questionId, r]));
+      response.results.forEach((r) => merged.set(r.questionId, r));
+      const results = [...merged.values()];
+      return {
+        ...current,
+        latestResult: { score: { correct: results.filter((r) => r.isCorrect).length, total: results.length }, results },
+        reinforcements: [...byId.values()],
+      };
     });
     // Reanuda el sondeo para ver cuándo la práctica queda lista.
     refresh();
@@ -149,7 +145,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                     key={unit.id}
                     unitId={unit.id}
                     questions={unit.questions}
-                    lastAttempt={unit.lastAttempt ?? null}
+                    latestResult={unit.latestResult}
                     onGraded={handleGraded}
                   />
                 </Section>
@@ -245,7 +241,6 @@ function UnitPending({ unit, courseId }: { unit: UnitResponse; courseId: string 
           <AlertIcon />
           No se pudo generar esta lección.
         </p>
-        {unit.error && <p className="mt-1 text-sm">{unit.error}</p>}
         <Link href={`/courses/${courseId}`} className="mt-3 inline-block text-sm font-semibold underline">
           Volver al índice del curso
         </Link>

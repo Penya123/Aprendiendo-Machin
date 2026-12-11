@@ -2,7 +2,7 @@
 
 import { type FormEvent, useId, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
-import type { Question, QuizAttemptResponse } from "@/lib/contracts";
+import type { CreateQuizAttemptResponse, Question, QuizResult } from "@/lib/contracts";
 import { useUserInvalidSync } from "@/lib/use-user-invalid-sync";
 import { AlertIcon, ArrowRightIcon, CheckIcon, TargetIcon, XIcon } from "./Icons";
 import { InlineMarkdown } from "./InlineMarkdown";
@@ -11,18 +11,19 @@ import { Spinner } from "./Spinner";
 interface QuizFormProps {
   unitId: string;
   questions: Question[];
-  lastAttempt: QuizAttemptResponse | null;
-  onGraded: (result: QuizAttemptResponse) => void;
+  /** latestResult de la unidad: la última respuesta a cada pregunta, para conservarla al recargar. */
+  latestResult: QuizResult | null;
+  onGraded: (response: CreateQuizAttemptResponse) => void;
 }
 
-const selectionsFrom = (attempt: QuizAttemptResponse | null) =>
-  Object.fromEntries((attempt?.results ?? []).map((r) => [r.questionId, r.selectedOptionId]));
+const selectionsFrom = (result: QuizResult | null) =>
+  Object.fromEntries((result?.results ?? []).map((r) => [r.questionId, r.selectedOptionId]));
 
-export function QuizForm({ unitId, questions, lastAttempt, onGraded }: QuizFormProps) {
+export function QuizForm({ unitId, questions, latestResult, onGraded }: QuizFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const summaryRef = useRef<HTMLHeadingElement>(null);
-  const [result, setResult] = useState<QuizAttemptResponse | null>(lastAttempt);
-  const [selections, setSelections] = useState<Record<string, string>>(() => selectionsFrom(lastAttempt));
+  const [result, setResult] = useState<QuizResult | null>(latestResult);
+  const [selections, setSelections] = useState<Record<string, string>>(() => selectionsFrom(latestResult));
   const [pending, setPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const baseId = useId();
@@ -31,6 +32,10 @@ export function QuizForm({ unitId, questions, lastAttempt, onGraded }: QuizFormP
 
   const graded = result !== null;
   const resultsById = new Map(result?.results.map((r) => [r.questionId, r]));
+  // Un objetivo fallado por pregunta incorrecta; cada uno tiene su práctica.
+  const failedObjectives = [
+    ...new Set(result?.results.flatMap((r) => (r.failedObjective ? [r.failedObjective] : [])) ?? []),
+  ];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +46,7 @@ export function QuizForm({ unitId, questions, lastAttempt, onGraded }: QuizFormP
       const response = await api.submitQuizAttempt(unitId, {
         answers: questions.map((q) => ({ questionId: q.id, optionId: selections[q.id] })),
       });
-      setResult(response);
+      setResult({ score: response.score, results: response.results });
       onGraded(response);
       requestAnimationFrame(() => summaryRef.current?.focus());
     } catch (err) {
@@ -65,13 +70,16 @@ export function QuizForm({ unitId, questions, lastAttempt, onGraded }: QuizFormP
           <h3 ref={summaryRef} tabIndex={-1} className="font-serif text-lg font-semibold">
             Resultado: {result.score.correct} de {result.score.total} correctas
           </h3>
-          {result.failedObjective ? (
+          {failedObjectives.length > 0 ? (
             <div className="mt-3 flex items-start gap-3 rounded-lg bg-accent-soft p-3">
               <TargetIcon className="mt-0.5 shrink-0 text-accent" />
               <div className="text-sm">
                 <p className="text-ink">
-                  Detectamos un objetivo por reforzar: <strong>{result.failedObjective}</strong>. El agente agregó una
-                  práctica enfocada en ese error.
+                  {failedObjectives.length === 1
+                    ? "Detectamos un objetivo por reforzar: "
+                    : "Detectamos objetivos por reforzar: "}
+                  <strong>{failedObjectives.join("; ")}</strong>. El agente agregó una práctica enfocada en{" "}
+                  {failedObjectives.length === 1 ? "ese error" : "cada uno"}.
                 </p>
                 <a
                   href="#refuerzo"

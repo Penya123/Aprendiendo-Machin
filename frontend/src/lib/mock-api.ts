@@ -3,7 +3,7 @@
 /**
  * API simulada para el modo demo (sin NEXT_PUBLIC_API_URL).
  *
- * Imita el contrato de AGENTS.md: la generación avanza con el tiempo (índice → lección 1 → 2 → 3),
+ * Imita el contrato de @deskathon/contracts: la generación avanza con el tiempo (índice → lección 1 → 2 → 3),
  * el quiz se califica y, ante un error, aparece una práctica de refuerzo. El estado se guarda en
  * localStorage para que recargar conserve el curso y el intento, como en el recorrido de entrega.
  */
@@ -13,8 +13,10 @@ import type {
   CourseResponse,
   CourseStatus,
   CreateCourseResponse,
-  QuizAttemptRequest,
-  QuizAttemptResponse,
+  CreateQuizAttemptRequest,
+  CreateQuizAttemptResponse,
+  QuestionResult,
+  QuizResult,
   Reinforcement,
   ReinforcementStatus,
   UnitResponse,
@@ -25,7 +27,7 @@ import { genericCourse } from "./fixtures/generic";
 import { punterosEnC } from "./fixtures/punteros-en-c";
 import type { FixtureCourse } from "./fixtures/types";
 
-const STORAGE_KEY = "aprendiendo:demo:v1";
+const STORAGE_KEY = "aprendiendo:demo:v2";
 const PLAN_SECONDS = 2.5;
 const UNIT_SECONDS = 3.5;
 const REINFORCEMENT_SECONDS = 5;
@@ -42,7 +44,8 @@ interface MockCourse {
   id: string;
   topic: string;
   createdAt: number;
-  attempts: Record<string, QuizAttemptResponse>;
+  /** Última respuesta a cada pregunta, por unidad (equivale a latestResult). */
+  answers: Record<string, Record<string, QuestionResult>>;
   reinforcements: MockReinforcement[];
 }
 
@@ -102,7 +105,8 @@ function buildEvents(course: MockCourse, fixture: FixtureCourse, elapsed: number
   const lessonCount = fixture.units.length;
   type TimedEvent = Omit<WorkflowEvent, "id" | "createdAt"> & { at: number };
   const timeline: TimedEvent[] = [];
-  const push = (at: number, event: Omit<TimedEvent, "at">) => timeline.push({ ...event, at });
+  const push = (at: number, event: Omit<TimedEvent, "at" | "unitId"> & { unitId?: string }) =>
+    timeline.push({ unitId: null, ...event, at });
 
   push(0, { agent: "system", step: "plan", message: `Curso en cola: «${course.topic}»` });
   push(0.4, { agent: "designer", step: "plan", message: `Planeando un índice de ${lessonCount} lecciones` });
@@ -176,7 +180,6 @@ function reinforcementView(r: MockReinforcement, fixture: FixtureCourse, positio
       title: null,
       contentMarkdown: null,
       exercise: null,
-      error: null,
     };
   }
   const content = fixture.reinforcement(r.objective, fixture.units[position - 1]);
@@ -187,8 +190,13 @@ function reinforcementView(r: MockReinforcement, fixture: FixtureCourse, positio
     title: content.title,
     contentMarkdown: content.contentMarkdown,
     exercise: content.exercise,
-    error: null,
   };
+}
+
+function toQuizResult(answers: Record<string, QuestionResult> | undefined): QuizResult | null {
+  const results = Object.values(answers ?? {});
+  if (results.length === 0) return null;
+  return { score: { correct: results.filter((x) => x.isCorrect).length, total: results.length }, results };
 }
 
 export const mockApi = {
@@ -200,7 +208,7 @@ export const mockApi = {
     }
     const state = load();
     const id = crypto.randomUUID();
-    state[id] = { id, topic: trimmed, createdAt: Date.now(), attempts: {}, reinforcements: [] };
+    state[id] = { id, topic: trimmed, createdAt: Date.now(), answers: {}, reinforcements: [] };
     save(state);
     return { courseId: id };
   },
@@ -234,6 +242,7 @@ export const mockApi = {
       error: null,
       units,
       events: buildEvents(course, fixture, elapsed),
+      createdAt: new Date(course.createdAt).toISOString(),
     };
   },
 
@@ -253,12 +262,6 @@ export const mockApi = {
       .filter((r) => r.unitId === unitId)
       .map((r) => reinforcementView(r, fixture, position));
 
-    const lastAttempt = course.attempts[unitId] ?? null;
-    if (lastAttempt?.reinforcement) {
-      const current = reinforcements.find((r) => r.id === lastAttempt.reinforcement?.id);
-      if (current) lastAttempt.reinforcement.status = current.status;
-    }
-
     return {
       id: unitId,
       courseId,
@@ -269,7 +272,6 @@ export const mockApi = {
       lessonMarkdown: ready ? unit.lessonMarkdown : null,
       exampleMarkdown: ready ? unit.exampleMarkdown : null,
       exercise: ready ? unit.exercise : null,
-      error: null,
       sources: ready ? unit.sources.map((s) => ({ ...s, id: sourceId(s.ref) })) : [],
       citations: ready
         ? unit.citations.map((c, i) => ({
@@ -291,64 +293,62 @@ export const mockApi = {
             };
           })
         : [],
+      latestResult: toQuizResult(course.answers[unitId]),
       reinforcements,
-      lastAttempt,
     };
   },
 
-  async submitQuizAttempt(unitId: string, body: QuizAttemptRequest): Promise<QuizAttemptResponse> {
+  async submitQuizAttempt(unitId: string, body: CreateQuizAttemptRequest): Promise<CreateQuizAttemptResponse> {
     await sleep(LATENCY_MS * 2);
     const { courseId, position } = parseUnitId(unitId);
     const state = load();
     const course = state[courseId];
     if (!course) throw new ApiError("No encontramos ese curso en esta sesión.", 404);
-    const unit = fixtureFor(course.topic).units[position - 1];
+    const fixture = fixtureFor(course.topic);
+    const unit = fixture.units[position - 1];
     if (!unit) throw new ApiError("No encontramos esa lección.", 404);
+    if (body.answers.length === 0) throw new ApiError("Responde al menos una pregunta.", 400);
 
-    const selections = new Map(body.answers.map((a) => [a.questionId, a.optionId]));
-    const results = unit.questions.map((q, i) => {
-      const questionId = `${unitId}-q${i + 1}`;
-      const selectedOptionId = selections.get(questionId);
-      if (!selectedOptionId) throw new ApiError("Responde todas las preguntas antes de enviar.", 400);
-      const correctOptionId = `${questionId}-o${q.correct + 1}`;
+    // Se puede contestar todo el quiz o solo algunas preguntas.
+    const questions = new Map(unit.questions.map((q, i) => [`${unitId}-q${i + 1}`, q]));
+    const results: QuestionResult[] = body.answers.map(({ questionId, optionId }) => {
+      const question = questions.get(questionId);
+      if (!question) throw new ApiError("Esa pregunta no pertenece a la lección.", 400);
+      const correctOptionId = `${questionId}-o${question.correct + 1}`;
+      const isCorrect = optionId === correctOptionId;
       return {
         questionId,
-        selectedOptionId,
-        isCorrect: selectedOptionId === correctOptionId,
+        selectedOptionId: optionId,
+        isCorrect,
         correctOptionId,
-        explanation: q.explanation,
-        objective: q.objective,
+        explanation: question.explanation,
+        failedObjective: isCorrect ? null : question.objective,
       };
     });
 
-    const failed = results.find((r) => !r.isCorrect);
-    let reinforcement: QuizAttemptResponse["reinforcement"] = null;
-    if (failed) {
-      // Única por alumno, unidad y objetivo: reintentar actualiza la misma práctica.
-      let existing = course.reinforcements.find((r) => r.unitId === unitId && r.objective === failed.objective);
+    // Una práctica por objetivo fallado: reintentar actualiza la misma.
+    const failedObjectives = [...new Set(results.flatMap((x) => (x.failedObjective ? [x.failedObjective] : [])))];
+    const touched = failedObjectives.map((objective) => {
+      let existing = course.reinforcements.find((x) => x.unitId === unitId && x.objective === objective);
       if (existing) {
         existing.createdAt = Date.now();
       } else {
-        existing = { id: crypto.randomUUID(), unitId, objective: failed.objective, createdAt: Date.now() };
+        existing = { id: crypto.randomUUID(), unitId, objective, createdAt: Date.now() };
         course.reinforcements.push(existing);
       }
-      reinforcement = { id: existing.id, status: "generating" };
-    }
+      return existing;
+    });
 
-    const response: QuizAttemptResponse = {
-      score: { correct: results.filter((r) => r.isCorrect).length, total: results.length },
-      results: results.map((r) => ({
-        questionId: r.questionId,
-        selectedOptionId: r.selectedOptionId,
-        isCorrect: r.isCorrect,
-        correctOptionId: r.correctOptionId,
-        explanation: r.explanation,
-      })),
-      failedObjective: failed?.objective ?? null,
-      reinforcement,
+    course.answers[unitId] = {
+      ...course.answers[unitId],
+      ...Object.fromEntries(results.map((x) => [x.questionId, x])),
     };
-    course.attempts[unitId] = response;
     save(state);
-    return response;
+
+    return {
+      score: { correct: results.filter((x) => x.isCorrect).length, total: results.length },
+      results,
+      reinforcements: touched.map((x) => reinforcementView(x, fixture, position)),
+    };
   },
 };

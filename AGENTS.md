@@ -116,7 +116,7 @@ frontend/                         # FRONTEND · Next.js en Vercel (Root Director
       UnitScreen.tsx  Markdown.tsx            # react-markdown + remark-gfm, skipHtml (sin HTML crudo)
       SourceList.tsx  CitationList.tsx  ExerciseCard.tsx  QuizForm.tsx  ReinforcementCard.tsx
     lib/
-      contracts.ts                # tipos de la API; se reemplaza por @deskathon/contracts al publicarse
+      contracts.ts                # re-exporta los tipos de @deskathon/contracts con nombres cortos
       api-client.ts               # fetch a NEXT_PUBLIC_API_URL con el token de la sesión
       mock-api.ts  fixtures/      # modo demo sin backend
       supabase/client.ts          # cliente del navegador: sesión anónima (y Realtime opcional)
@@ -262,14 +262,15 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. `frontend/` y `backend/` todavía necesitan su `package.json`. |
+| Monorepo con npm workspaces | Listo. `backend/` todavía necesita su `package.json`. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
+| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. |
 | `backend/` | Sin código todavía. Sigue la API local con Hono y agentes simulados; después, los agentes reales y AWS. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
 **Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos.
 
-- **Frontend:** agregar `"@deskathon/contracts": "*"` a las dependencias de `frontend/package.json` y `transpilePackages: ["@deskathon/contracts"]` en `next.config.ts`. Importar los datos de prueba desde `@deskathon/contracts/fixtures`.
+- **Frontend:** ya depende de `@deskathon/contracts` (con `transpilePackages` en `next.config.ts`). Para conectarlo a la API local, definir `NEXT_PUBLIC_API_URL` y las variables públicas de Supabase en `frontend/.env.local`.
 - **Evaluación:** con `attemptRequestFixture` y `answerKeyFixture`, la calificación debe producir los `score` y `results` de `attemptFailedFixture`.
 - **Agentes:** usar `planSchema`, `lessonSchema`, `reviewSchema` y `reinforcementSchema` como salidas estructuradas. No agregarles campos opcionales: usar `null`.
 
