@@ -9,22 +9,28 @@ export const lessonInputSchema = createCourseRequestSchema.extend({
 export type LessonInput = z.input<typeof lessonInputSchema>;
 
 /** Los IDs se asignan en la app; Backend debe conservarlos al guardar sources. */
-export const researchedSourceSchema = sourceSchema.extend({
+export const evidenceSourceSchema = sourceSchema.extend({
   ref: z.string().regex(/^S[1-9]\d*$/),
   title: z.string().trim().min(1),
   excerpts: z.array(z.string().refine((text) => text.trim().length > 0)).min(1),
+});
+export const researchedSourceSchema = evidenceSourceSchema.extend({
   query: z.string().min(1),
   retrievedAt: z.iso.datetime(),
 });
 export type ResearchedSource = z.infer<typeof researchedSourceSchema>;
 
-export const sourcesSchema = z.array(researchedSourceSchema).min(1).superRefine((sources, ctx) => {
+function uniqueSources(sources: z.infer<typeof evidenceSourceSchema>[], ctx: z.RefinementCtx) {
   for (const key of ["id", "ref", "url"] as const) {
     if (new Set(sources.map((source) => source[key])).size !== sources.length) {
       ctx.addIssue({ code: "custom", message: `Fuentes con ${key} duplicado` });
     }
   }
-});
+}
+
+/** Fuentes ya guardadas: el refuerzo no necesita metadatos de búsqueda. */
+export const evidenceSourcesSchema = z.array(evidenceSourceSchema).min(1).superRefine(uniqueSources);
+export const sourcesSchema = z.array(researchedSourceSchema).min(1).superRefine(uniqueSources);
 
 export interface LessonResearch {
   searchIds: string[];

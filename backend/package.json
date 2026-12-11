@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts src/agents/test/*.test.ts",
     "agents:plans": "node --env-file-if-exists=.env --import tsx src/agents/examples/plans.ts",
+    "agents:reinforcement": "node --env-file-if-exists=.env --import tsx src/agents/examples/reinforcement.ts",
     "agents:demo": "node --env-file-if-exists=.env --import tsx src/agents/examples/pointers.ts",
     "agents:check-review": "node --env-file-if-exists=.env --import tsx src/agents/examples/unsupported-claim.ts"
   },

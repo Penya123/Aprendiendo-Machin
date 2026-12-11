@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { planFixture } from "@deskathon/contracts/fixtures";
-import { investigarLeccion, planearCurso, redactarLeccion, revisarLeccion } from "../agents";
+import { generarRefuerzo, investigarLeccion, planearCurso, redactarLeccion, revisarLeccion } from "../agents";
 
 /** Agentes que usa el workflow. Las firmas son las del módulo backend/src/agents. */
 export interface Agents {
@@ -10,6 +10,7 @@ export interface Agents {
   investigar: typeof investigarLeccion;
   redactar: typeof redactarLeccion;
   revisar: typeof revisarLeccion;
+  reforzar: typeof generarRefuerzo;
 }
 
 /** Planificación, búsqueda, redacción y revisión reales. */
@@ -22,6 +23,7 @@ export function createRealAgents(): Agents {
     investigar: investigarLeccion,
     redactar: redactarLeccion,
     revisar: revisarLeccion,
+    reforzar: generarRefuerzo,
   };
 }
 
@@ -102,6 +104,18 @@ export function createMockAgents({ delayMs = 1200 } = {}): Agents {
     async revisar() {
       await sleep(delayMs);
       return { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] };
+    },
+
+    async reforzar({ failedObjective, selectedOption }) {
+      await sleep(delayMs);
+      return {
+        reinforcement: {
+          title: `[Simulada] Práctica: ${failedObjective}`,
+          contentMarkdown: `*Contenido simulado.* Repasa ${failedObjective}. Elegiste: ${selectedOption}.`,
+          exercise: { prompt: `Explica: ${failedObjective}.`, hints: ["Relee la lección."], solution: "Solución simulada." },
+        },
+        review: { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] },
+      };
     },
   };
 }

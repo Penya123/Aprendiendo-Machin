@@ -3,6 +3,7 @@ import { generateText, Output } from "ai";
 import { citationProblems } from "./evidence";
 import { agentSettings, type AgentOptions } from "./model";
 import { reviewerInstructions } from "./prompts/reviewer";
+import { reviewResult } from "./review-result";
 import { lessonInputSchema, sourcesSchema, type LessonInput, type ResearchedSource } from "./types";
 
 export async function revisarLeccion(
@@ -21,20 +22,5 @@ export async function revisarLeccion(
       citationProblems: problems }),
     output: Output.object({ schema: reviewSchema }),
   });
-  const review = reviewSchema.parse(output);
-  const corrections = [...review.corrections, ...problems];
-  const needsMoreEvidence = review.needsMoreEvidence || problems.length > 0 || !!review.missingEvidence?.trim();
-  const approved = review.approved && !needsMoreEvidence && corrections.length === 0;
-  // Una aprobación contradictoria nunca debe publicar una lección.
-  if (!approved && corrections.length === 0) {
-    corrections.push({ target: "lesson", issue: "La revisión no aprobó el contenido sin indicar una corrección.",
-      suggestion: "Revisar el respaldo de las afirmaciones y detallar los cambios antes de publicar." });
-  }
-  return reviewSchema.parse({
-    approved, needsMoreEvidence,
-    missingEvidence: needsMoreEvidence
-      ? review.missingEvidence?.trim() || problems.map((problem) => problem.issue).join(" ") || "Falta evidencia para las afirmaciones señaladas."
-      : null,
-    corrections,
-  });
+  return reviewResult(output, problems);
 }
