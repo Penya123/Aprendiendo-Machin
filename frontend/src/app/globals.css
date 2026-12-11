@@ -1,0 +1,462 @@
+@import "tailwindcss";
+
+/*
+ * Sistema de diseño · estilo académico.
+ * Colores con light-dark(): siguen la preferencia del sistema (sin interruptor,
+ * como recomienda Modern Web Guidance) y adaptan la UI nativa vía color-scheme.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Papel y tinta */
+  --paper: light-dark(oklch(98.4% 0.006 85), oklch(17.5% 0.014 262));
+  --surface: light-dark(oklch(100% 0 0), oklch(21.5% 0.016 262));
+  --surface-muted: light-dark(oklch(96% 0.008 85), oklch(24.5% 0.018 262));
+  --ink: light-dark(oklch(23% 0.03 262), oklch(93% 0.012 262));
+  --ink-muted: light-dark(oklch(45% 0.025 262), oklch(74% 0.02 262));
+  --line: light-dark(oklch(88% 0.012 262), oklch(33% 0.02 262));
+  --line-strong: light-dark(oklch(62% 0.02 262), oklch(55% 0.02 262));
+
+  /* Marca: azul académico + acento ocre */
+  --brand: light-dark(oklch(40% 0.12 262), oklch(79% 0.1 262));
+  --brand-hover: light-dark(oklch(33% 0.12 262), oklch(86% 0.08 262));
+  --brand-ink: light-dark(oklch(99% 0 0), oklch(18% 0.03 262));
+  --brand-soft: light-dark(oklch(94.5% 0.025 262), oklch(28% 0.045 262));
+  --accent: light-dark(oklch(52% 0.11 70), oklch(80% 0.12 80));
+  --accent-soft: light-dark(oklch(95.5% 0.035 85), oklch(28% 0.04 75));
+
+  /* Estados (siempre acompañados de texto o icono) */
+  --success: light-dark(oklch(44% 0.11 152), oklch(80% 0.13 152));
+  --success-soft: light-dark(oklch(95.5% 0.03 152), oklch(27% 0.045 152));
+  --danger: light-dark(oklch(49% 0.17 27), oklch(76% 0.13 27));
+  --danger-soft: light-dark(oklch(95.5% 0.025 27), oklch(28% 0.05 27));
+  --warning: light-dark(oklch(48% 0.1 65), oklch(82% 0.12 80));
+  --warning-soft: light-dark(oklch(96% 0.04 85), oklch(28% 0.045 75));
+
+  /* Bloques de código: siempre oscuros */
+  --code-bg: oklch(22% 0.02 262);
+  --code-ink: oklch(93% 0.01 262);
+
+  accent-color: var(--brand);
+  scrollbar-color: var(--line-strong) var(--paper);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/* Base */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.5;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li,
+blockquote {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: var(--brand-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Oculta visualmente pero mantiene en el árbol de accesibilidad */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ───────── Formularios: feedback solo tras interacción (:user-invalid) ───────── */
+.field-input:user-invalid {
+  border-color: var(--danger);
+  background-color: var(--danger-soft);
+}
+
+.error-msg {
+  display: none;
+}
+
+.field-input:user-invalid ~ .error-msg,
+fieldset:has(:user-invalid) .error-msg {
+  display: flex;
+}
+
+fieldset:has(:user-invalid) {
+  border-color: var(--danger);
+}
+
+/* ───────── Barra de progreso nativa con estilo propio ───────── */
+progress.progress-bar {
+  --progress-bar-radius: 1e5px;
+  --progress-bar-indeterminate-size: 30%;
+  --progress-bar-indeterminate-animation-duration: 1.5s;
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  container-type: inline-size;
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border-radius: var(--progress-bar-radius);
+  background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+
+  @media (prefers-reduced-motion: reduce) {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+progress.progress-bar:indeterminate {
+  --progress-bar-animation: progress-bar-indeterminate
+    var(--progress-bar-indeterminate-animation-duration) infinite linear;
+}
+
+progress.progress-bar:dir(rtl):indeterminate {
+  --progress-bar-animation: progress-bar-indeterminate
+    var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+}
+
+progress.progress-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.progress-bar::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.4s;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+progress.progress-bar::-moz-progress-bar {
+  background: var(--brand);
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.4s;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+@keyframes progress-bar-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
+/* ───────── Spinner sobre <progress> indeterminado ───────── */
+@property --arc-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --arc-end {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --progress-dash-animation {
+  syntax: "*";
+  inherits: false;
+  initial-value: , progress-dash 3s ease-in-out infinite;
+}
+
+progress.loading-spinner:indeterminate::-webkit-progress-bar,
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 1.25rem;
+  --thickness: 2px;
+  --spinner-color: currentColor;
+  --track-color: color-mix(in oklab, currentColor 18%, transparent);
+  --_used-spinner-duration: 1.5s;
+
+  flex: none;
+  position: relative;
+  inline-size: var(--size);
+  block-size: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+
+  @supports (background-clip: border-area) {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+
+  @supports not (background-clip: border-area) {
+    --clip-boundary: calc(100% - var(--thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+
+  animation: progress-spin var(--_used-spinner-duration) linear infinite
+    var(--progress-dash-animation, );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --progress-dash-animation: ;
+    --arc-end: 158deg;
+  }
+}
+
+@keyframes progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes progress-dash {
+  from {
+    --arc-start: 0deg;
+    --arc-end: 3deg;
+  }
+  50% {
+    --arc-start: 100deg;
+    --arc-end: 358deg;
+  }
+  to {
+    --arc-start: 360deg;
+    --arc-end: 363deg;
+  }
+}
+
+/* ───────── Contenido de lecciones (Markdown generado) ───────── */
+.prose-lesson {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  max-inline-size: 70ch;
+
+  & > * + * {
+    margin-block-start: 1em;
+  }
+
+  & h2,
+  & h3,
+  & h4 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    line-height: 1.3;
+    margin-block-start: 1.8em;
+  }
+  & h2 {
+    font-size: 1.45rem;
+  }
+  & h3 {
+    font-size: 1.2rem;
+  }
+  & h4 {
+    font-size: 1.05rem;
+  }
+
+  & a {
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    text-decoration-thickness: 1px;
+  }
+  & a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  /* Marca de cita [S1] enlazada a su fuente */
+  & a.cite-ref {
+    display: inline-block;
+    font-family: var(--font-sans);
+    font-size: 0.72em;
+    font-weight: 600;
+    line-height: 1.4;
+    vertical-align: 0.35em;
+    text-decoration: none;
+    color: var(--brand);
+    background: var(--brand-soft);
+    border: 1px solid transparent;
+    border-radius: 0.35em;
+    padding: 0 0.35em;
+    margin-inline: 0.1em;
+  }
+  & a.cite-ref:hover {
+    border-color: var(--brand);
+  }
+
+  & ul,
+  & ol {
+    padding-inline-start: 1.5em;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li + li {
+    margin-block-start: 0.35em;
+  }
+  & li::marker {
+    color: var(--ink-muted);
+  }
+
+  & blockquote {
+    border-inline-start: 3px solid var(--accent);
+    padding-inline-start: 1em;
+    color: var(--ink-muted);
+    font-style: italic;
+  }
+
+  & strong {
+    font-weight: 650;
+  }
+
+  & :not(pre) > code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--surface-muted);
+    border: 1px solid var(--line);
+    border-radius: 0.3em;
+    padding: 0.08em 0.35em;
+  }
+
+  & pre {
+    color-scheme: dark;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border-radius: 0.6rem;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+    tab-size: 4;
+  }
+  & pre code {
+    font-family: inherit;
+  }
+
+  & hr {
+    border: 0;
+    border-block-start: 1px solid var(--line);
+  }
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+
+  & table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-sans);
+    font-size: 0.92rem;
+  }
+  & th,
+  & td {
+    padding: 0.55rem 0.8rem;
+    text-align: start;
+    border-block-end: 1px solid var(--line);
+    vertical-align: top;
+  }
+  & th {
+    background: var(--surface-muted);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  & tr:last-child td {
+    border-block-end: 0;
+  }
+}
+
+/* Movimiento reducido: sin transiciones decorativas */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

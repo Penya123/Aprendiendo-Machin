@@ -73,7 +73,9 @@ CORS_ORIGIN=                      # dominio de Vercel, p. ej. https://aprendiend
 2. Aplicar `supabase/migrations/0001_init.sql` con `supabase db push` o pegándolo en el SQL Editor.
 3. Opcional: si el frontend se suscribe con `supabase.channel(...)` para ver el índice y el estado sin polling, descomentar la última línea de la migración, que agrega `courses`, `units`, `reinforcements` y `workflow_events` a la publicación de Realtime.
 
-Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
+Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. El frontend ya trae un **modo demo**: si `NEXT_PUBLIC_API_URL` está vacío, usa una API simulada en el navegador (`frontend/src/lib/mock-api.ts`) que imita el contrato completo, incluido el refuerzo tras un error. Al definir la variable pasa a llamar al backend real sin otros cambios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
+
+**Navegadores soportados:** versiones actuales de Chrome, Edge, Brave, Opera, Firefox y Safari. Por defecto se usan funciones *Baseline Widely available*; una función más nueva solo entra con fallback o como mejora progresiva. El frontend sigue las guías de **Modern Web Guidance** (plugin de Claude `modern-web-guidance`): HTML nativo (`<progress>`, `<details>`, `fieldset`/`radio`), `color-scheme` + `light-dark()` para el modo oscuro del sistema, `:user-invalid` para errores de formulario y container queries. Quien toque HTML/CSS/JS del navegador (incluido `deska-panel/`) debe consultarlas antes de escribir código.
 
 **Tecnologías para las ampliaciones:** `pdfjs-dist` para PDF con texto seleccionable, OAuth de Google con Classroom API y Forms API para el modo docente, y HTML/CSS/JavaScript con `panel.json` y el SDK de Deska para el bono. Cada ampliación se retoma cuando esté integrado el flujo base.
 
@@ -104,16 +106,19 @@ frontend/                         # FRONTEND · Next.js en Vercel (Root Director
   public/
   src/
     app/
+      globals.css                 # tokens de diseño (light-dark), progreso, spinner, prosa de lecciones
       page.tsx                    # portada: campo topic + "Generar curso"
       courses/[courseId]/
         page.tsx                  # índice + estado de generación
         units/[unitId]/page.tsx   # lección, ejercicio, fuentes, quiz, refuerzo
     components/
-      TopicForm.tsx  GenerationProgress.tsx  CourseIndex.tsx
-      LessonView.tsx              # react-markdown, sin HTML crudo
-      SourceList.tsx  QuizForm.tsx  ReinforcementCard.tsx
+      TopicForm.tsx  GenerationProgress.tsx  CourseIndex.tsx  CourseScreen.tsx
+      UnitScreen.tsx  Markdown.tsx            # react-markdown + remark-gfm, skipHtml (sin HTML crudo)
+      SourceList.tsx  CitationList.tsx  ExerciseCard.tsx  QuizForm.tsx  ReinforcementCard.tsx
     lib/
+      contracts.ts                # re-exporta los tipos de @deskathon/contracts con nombres cortos
       api-client.ts               # fetch a NEXT_PUBLIC_API_URL con el token de la sesión
+      mock-api.ts  fixtures/      # modo demo sin backend
       supabase/client.ts          # cliente del navegador: sesión anónima (y Realtime opcional)
 backend/                          # BACKEND · API + worker en AWS
   package.json
@@ -211,6 +216,12 @@ El responsable de backend publica los tipos compartidos al arrancar en `packages
 
 Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`, entre otros; ver `packages/contracts/README.md`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
 
+Notas para quien implemente la API, desde el frontend:
+
+- **CORS:** permitir el origen de Vercel, los métodos `GET`, `POST` y `OPTIONS`, y las cabeceras `Authorization` y `Content-Type`.
+- **Marcas de cita:** si el texto de la lección incluye marcas `[S1]`, `[S2]`… que coinciden con `sources[].ref`, el frontend las convierte en enlaces a la fuente. Conviene que el Diseñador las use.
+- **Sondeo:** mientras el curso, una unidad o un refuerzo estén en `queued` o `generating`, el frontend vuelve a pedir el recurso cada 2 s. No hace falta Realtime para la demo.
+
 ## Reparto para cuatro personas
 
 Los roles se asignan a personas. Cada persona puede usar su propio asistente de programación. **Backend para José Ángel** es una propuesta. Los otros tres lugares se reparten en el equipo.
@@ -251,14 +262,15 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. `frontend/` y `backend/` todavía necesitan su `package.json`. |
+| Monorepo con npm workspaces | Listo. `backend/` todavía necesita su `package.json`. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
+| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. |
 | `backend/` | Sin código todavía. Sigue la API local con Hono y agentes simulados; después, los agentes reales y AWS. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
 **Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos.
 
-- **Frontend:** agregar `"@deskathon/contracts": "*"` a las dependencias de `frontend/package.json` y `transpilePackages: ["@deskathon/contracts"]` en `next.config.ts`. Importar los datos de prueba desde `@deskathon/contracts/fixtures`.
+- **Frontend:** ya depende de `@deskathon/contracts` (con `transpilePackages` en `next.config.ts`). Para conectarlo a la API local, definir `NEXT_PUBLIC_API_URL` y las variables públicas de Supabase en `frontend/.env.local`.
 - **Evaluación:** con `attemptRequestFixture` y `answerKeyFixture`, la calificación debe producir los `score` y `results` de `attemptFailedFixture`.
 - **Agentes:** usar `planSchema`, `lessonSchema`, `reviewSchema` y `reinforcementSchema` como salidas estructuradas. No agregarles campos opcionales: usar `null`.
 
