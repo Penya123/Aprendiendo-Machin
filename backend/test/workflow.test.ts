@@ -5,8 +5,7 @@ import { CoursePlanError, LessonEvidenceError } from "../src/agents";
 import { finalStatus } from "../src/db/repositories/courses";
 import type { UnitContent } from "../src/db/repositories/units";
 import { createMockAgents, type Agents } from "../src/workflows/agents";
-import type { WorkflowDeps } from "../src/workflows/generate-course";
-import { processJob } from "../src/workflows/process-job";
+import { processJob, type WorkflowDeps } from "../src/workflows/process-job";
 import { createLocalQueue } from "../src/workflows/queue";
 
 interface FakeUnit {
@@ -35,6 +34,12 @@ async function runCourse(t: TestContext, overrides: (mock: Agents) => Partial<Ag
   const deps: WorkflowDeps = {
     agents: { ...mock, ...overrides(mock) },
     queue,
+    reinforcements: {
+      findForWorkflow: async () => null,
+      markGenerating: async () => {},
+      saveContent: async () => {},
+      fail: async () => {},
+    },
     events: { add: async (event) => void events.push(`${event.step}: ${event.message}`) },
     courses: {
       findForWorkflow: async () => ({ ...course }),
