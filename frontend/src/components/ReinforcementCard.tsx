@@ -18,9 +18,16 @@ export function ReinforcementCard({
   const failed = reinforcement.status === "failed";
 
   return (
-    <article className="panel overflow-hidden border-s-4 border-s-marker">
+    // Ficha nueva que entra al cajón: borde rojo completo y el sello «Práctica» de la biblioteca.
+    <article className="ficha entra relative overflow-hidden border-2 border-sello">
+      <div className="ficha-cabecera flex items-baseline justify-between gap-3 bg-sello-soft px-5 pt-3 pb-2 sm:px-6">
+        <span className="dato inline-flex items-center gap-1.5 font-bold text-sello">
+          <TargetIcon className="shrink-0" />
+          Ficha de práctica
+        </span>
+        <span className="sello text-sello">Práctica</span>
+      </div>
       <header className="flex items-start gap-3 px-5 pt-5 sm:px-6">
-        <TargetIcon className="mt-1.5 shrink-0 text-marker-ink" />
         <div className="min-w-0 flex-1">
           <h3 className="heading text-[1.4rem]">{reinforcement.title ?? `Repaso: ${reinforcement.objective}`}</h3>
           <p className="meta mt-1.5">
@@ -41,14 +48,14 @@ export function ReinforcementCard({
         </p>
 
         {failed && (
-          <p className="flex items-start gap-2 rounded-md bg-danger-soft p-3 text-sm text-danger">
+          <p className="flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
             <AlertIcon className="mt-0.5 shrink-0" />
             No se pudo preparar esta práctica. Vuelve a responder el quiz para intentarlo otra vez.
           </p>
         )}
 
         {reinforcement.status === "needs_review" && (
-          <p className="mb-4 flex items-start gap-2 rounded-md bg-warning-soft p-3 text-sm text-warning">
+          <p className="mb-4 flex items-start gap-2 rounded-md border border-warning/40 bg-warning-soft p-3 text-sm text-warning">
             <AlertIcon className="mt-0.5 shrink-0" />
             Esta práctica no superó por completo la revisión automática. Úsala con criterio.
           </p>

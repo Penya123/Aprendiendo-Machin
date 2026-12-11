@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api-client";
 import { rememberCourse } from "@/lib/recent-courses";
 import { useUserInvalidSync } from "@/lib/use-user-invalid-sync";
-import { AlertIcon, ArrowRightIcon } from "./Icons";
+import { AlertIcon } from "./Icons";
 import { Spinner } from "./Spinner";
 
 const SUGGESTIONS = ["Punteros en C", "Fotosíntesis", "Estadística descriptiva", "Historia de la imprenta"];
@@ -23,6 +23,7 @@ export function TopicForm() {
   const hintId = `${id}-topic-hint`;
 
   useUserInvalidSync(formRef);
+  const today = useToday();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,7 +34,7 @@ export function TopicForm() {
     try {
       const { courseId } = await api.createCourse(value);
       rememberCourse({ id: courseId, topic: value });
-      router.push(`/courses/${courseId}`);
+      router.push(`/courses/${courseId}`, { transitionTypes: ["nav-forward"] });
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "No se pudo crear el curso.");
       setPending(false);
@@ -41,88 +42,105 @@ export function TopicForm() {
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className="w-full" aria-busy={pending || undefined}>
-      <p className="rotulo">Nuevo minicurso</p>
-      <label htmlFor={inputId} className="titular mt-2 block text-[1.9rem] text-ink">
-        ¿Qué quieres aprender?
-      </label>
-      <p id={hintId} className="mt-2 font-serif text-[1.02rem] leading-snug text-ink-muted">
-        Escribe un tema. Prepararemos un minicurso de tres lecciones para principiantes, con fuentes, ejercicios y quiz.
-      </p>
+    <form ref={formRef} onSubmit={handleSubmit} aria-busy={pending || undefined} className="relative">
+      {/* Datos de la ficha y la raya roja */}
+      <div className="ficha-cabecera flex items-baseline justify-between gap-4 px-5 pt-4 pb-2.5 sm:px-8">
+        <span className="dato text-ink-muted">Ficha nueva</span>
+        <span className="dato hidden text-ink-muted sm:inline">3 lecciones para principiantes</span>
+      </div>
 
-      <div className="mt-5 flex flex-col gap-3">
-        <div className="flex-1">
-          <input
-            ref={inputRef}
-            id={inputId}
-            name="topic"
-            type="text"
-            required
-            minLength={2}
-            maxLength={200}
-            pattern="\s*\S.*\S\s*"
-            autoComplete="off"
-            spellCheck
-            enterKeyHint="go"
-            placeholder="Por ejemplo: Punteros en C"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            data-error={errorId}
-            aria-describedby={hintId}
-            className="field-input min-h-12 w-full border border-line-strong bg-paper/40 px-4 font-serif text-lg text-ink placeholder:text-ink-muted/80 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
-          />
-          <p id={errorId} className="error-msg mt-2 items-center gap-1.5 text-sm text-danger">
-            <AlertIcon role="img" aria-label="Error" aria-hidden={false} />
-            Escribe un tema de al menos 2 caracteres.
-          </p>
+      <div className="px-5 pt-6 pb-7 sm:px-8 sm:pt-8 sm:pb-9">
+        <h1 className="heading max-w-[16ch] text-[clamp(2.3rem,1.4rem+3.6vw,4.1rem)] leading-[1.02]">
+          <label htmlFor={inputId}>¿Qué quieres aprender hoy?</label>
+        </h1>
+        <p id={hintId} className="renglones mt-4 max-w-[54ch] font-serif text-[1.15rem] leading-[2.25rem] text-ink-muted">
+          Escribe un tema y te preparamos tres fichas de lección, cada una con sus fuentes, un ejercicio y un quiz.
+        </p>
+
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-start">
+          <div className="flex-1">
+            <input
+              ref={inputRef}
+              id={inputId}
+              name="topic"
+              type="text"
+              required
+              minLength={2}
+              maxLength={200}
+              pattern="\s*\S.*\S\s*"
+              autoComplete="off"
+              spellCheck
+              enterKeyHint="go"
+              placeholder="Por ejemplo: punteros en C"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              data-error={errorId}
+              aria-describedby={hintId}
+              className="field-input dato min-h-14 w-full rounded-md border-2 border-ink bg-surface px-4 text-[1.15rem] text-ink placeholder:text-ink-muted/80 focus-visible:border-sello focus-visible:outline-none"
+            />
+            <p id={errorId} className="error-msg mt-2 items-center gap-1.5 text-sm text-danger">
+              <AlertIcon role="img" aria-label="Error" aria-hidden={false} />
+              Escribe un tema de al menos 2 caracteres.
+            </p>
+          </div>
+          <button type="submit" className="btn btn-sello min-h-14 px-7 text-[1.05rem]" disabled={pending}>
+            {pending && <Spinner label="Creando curso" />}
+            {pending ? "Creando curso…" : "Generar curso"}
+          </button>
         </div>
-        <button
-          type="submit"
-          className="btn btn-tinta w-full"
-          disabled={pending}
+
+        {submitError && (
+          <p role="alert" className="mt-3 flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+            <AlertIcon className="mt-0.5 shrink-0" />
+            <span>{submitError}</span>
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="meta" id={`${id}-suggestions`}>
+            Ideas:
+          </p>
+          <ul className="flex flex-wrap gap-2" aria-labelledby={`${id}-suggestions`}>
+            {SUGGESTIONS.map((suggestion) => (
+              <li key={suggestion}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopic(suggestion);
+                    inputRef.current?.focus();
+                  }}
+                  className="min-h-11 rounded-[3px] text-[0.95rem] border border-line-strong bg-surface px-3 text-ink transition-[color,border-color,translate] hover:-translate-y-px hover:border-sello hover:text-sello"
+                >
+                  {suggestion}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Sello con la fecha de hoy: se pone en el navegador para que sea la fecha real */}
+      {today && (
+        // La capa más cercana del parallax: el sello va por delante de la ficha.
+        <span
+          aria-hidden="true"
+          className="px px-sello pointer-events-none absolute top-24 right-5 z-20 hidden sm:block lg:top-28 lg:right-12"
         >
-          {pending ? (
-            <>
-              <Spinner label="Creando curso" />
-              Creando curso…
-            </>
-          ) : (
-            <>
-              Generar curso
-              <ArrowRightIcon />
-            </>
-          )}
-        </button>
-      </div>
-
-      {submitError && (
-        <p role="alert" className="mt-3 flex items-start gap-2 border-s-2 border-danger bg-danger-soft px-3 py-2 text-sm text-danger">
-          <AlertIcon className="mt-0.5 shrink-0" />
-          <span>{submitError}</span>
-        </p>
+          <span className="sello sella text-sello lg:text-base">{today}</span>
+        </span>
       )}
-
-      <div className="mt-5">
-        <p className="rotulo" id={`${id}-suggestions`}>
-          Prueba con
-        </p>
-        <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby={`${id}-suggestions`}>
-          {SUGGESTIONS.map((suggestion) => (
-            <li key={suggestion}>
-              <button
-                type="button"
-                onClick={() => {
-                  setTopic(suggestion);
-                  inputRef.current?.focus();
-                }}
-                className="chip"
-              >
-                {suggestion}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
     </form>
   );
+}
+
+const subscribeNever = () => () => {};
+let todayCache: string | null = null;
+const getToday = () =>
+  (todayCache ??= new Intl.DateTimeFormat("es", { day: "2-digit", month: "short", year: "numeric" })
+    .format(new Date())
+    .replace(/\./g, ""));
+
+/** Fecha de hoy solo en el navegador (en el servidor no hay sello). */
+function useToday() {
+  return useSyncExternalStore(subscribeNever, getToday, () => null);
 }

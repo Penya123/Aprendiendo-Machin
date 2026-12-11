@@ -11,6 +11,10 @@ const AGENT_ICON: Record<WorkflowAgent, typeof SearchIcon> = {
 
 const timeFormat = new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit" });
 
+/**
+ * Tarjeta de préstamo: cada acción real de los agentes es un renglón con su hora,
+ * como los sellos de fecha de una tarjeta de biblioteca.
+ */
 export function GenerationProgress({ course }: { course: CourseResponse }) {
   const ready = course.units.filter((u) => u.status === "ready").length;
   const total = course.units.length || course.lessonCount;
@@ -23,42 +27,43 @@ export function GenerationProgress({ course }: { course: CourseResponse }) {
       : "Preparando el índice del curso…";
 
   return (
-    <section aria-labelledby="progress-heading" className="panel p-5">
-      <h2 id="progress-heading" className="heading text-lg">
-        {course.status === "failed" ? "Generación detenida" : planned && ready === total ? "Curso listo" : "Preparando tu curso"}
-      </h2>
-
-      <label htmlFor="course-progress" className="meta mt-3 block">
-        {progressLabel}
-      </label>
-      {planned ? (
-        <progress id="course-progress" className="progress-bar mt-2" max={total} value={ready} />
-      ) : (
-        <progress id="course-progress" className="progress-bar mt-2" />
-      )}
+    <section aria-labelledby="progress-heading" className="ficha overflow-hidden">
+      <div className="ficha-cabecera px-5 pt-4 pb-3">
+        <h2 id="progress-heading" className="heading text-xl">
+          {course.status === "failed" ? "Generación detenida" : planned && ready === total ? "Curso listo" : "Preparando tu curso"}
+        </h2>
+        <label htmlFor="course-progress" className="dato mt-2 block text-ink-muted">
+          {progressLabel}
+        </label>
+        {planned ? (
+          <progress id="course-progress" className="progress-bar mt-2" max={total} value={ready} />
+        ) : (
+          <progress id="course-progress" className="progress-bar mt-2" />
+        )}
+      </div>
 
       {events.length > 0 && (
-        <div className="mt-6">
-          <h3 className="text-sm font-bold text-ink">Lo que hicieron los agentes</h3>
-          <ol className="mt-3 space-y-3">
+        <div className="px-5 pt-3 pb-4">
+          <h3 className="text-sm font-bold text-ink">Tarjeta de actividad</h3>
+          <ol className="mt-1">
             {events.map((event) => {
               const Icon = event.step === "error" ? AlertIcon : AGENT_ICON[event.agent];
+              const error = event.step === "error";
               return (
-                <li key={event.id} className="flex items-start gap-3 text-sm">
-                  <span
-                    className={`inline-grid size-7 shrink-0 place-items-center rounded-full ${
-                      event.step === "error" ? "bg-danger-soft text-danger" : "bg-surface-muted text-brand"
-                    }`}
-                  >
-                    <Icon />
-                  </span>
-                  <span className="min-w-0 flex-1 pt-1">
-                    <span className="font-bold text-ink">{AGENT_LABEL[event.agent]}:</span>{" "}
-                    <span className="text-ink-muted">{event.message}</span>
-                  </span>
-                  <time dateTime={event.createdAt} className="meta shrink-0 pt-1 text-xs tabular-nums">
+                <li
+                  key={event.id}
+                  className="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] items-start gap-x-2 border-b border-renglon py-2 text-sm last:border-b-0"
+                >
+                  <time dateTime={event.createdAt} className="dato pt-px text-xs text-sello">
                     {timeFormat.format(new Date(event.createdAt))}
                   </time>
+                  <span className={`pt-0.5 ${error ? "text-danger" : "text-ink-muted"}`}>
+                    <Icon />
+                  </span>
+                  <span className="min-w-0">
+                    <span className={`font-bold ${error ? "text-danger" : "text-ink"}`}>{AGENT_LABEL[event.agent]}:</span>{" "}
+                    <span className="text-ink-muted">{event.message}</span>
+                  </span>
                 </li>
               );
             })}

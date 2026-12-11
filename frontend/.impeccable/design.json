@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T19:38:06.968Z",
+  "title": "Design System: Aprendiendo",
+  "extensions": {
+    "colorMeta": {
+      "suelo-archivero": {
+        "role": "neutral",
+        "displayName": "Suelo de archivero",
+        "canonical": "light-dark(#e6e9ee, #0d121b)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222428",
+          "#3d4044",
+          "#5b5e62",
+          "#7e8085",
+          "#a2a5a9",
+          "#c8cbcf",
+          "#edeef1"
+        ]
+      },
+      "cartulina": {
+        "role": "neutral",
+        "displayName": "Cartulina",
+        "canonical": "light-dark(#ffffff, #171f2e)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "cartulina-gris": {
+        "role": "neutral",
+        "displayName": "Cartulina gris",
+        "canonical": "light-dark(#f2f4f7, #1e2738)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232426",
+          "#3e4042",
+          "#5c5e60",
+          "#7e8083",
+          "#a3a5a7",
+          "#c9cbcd",
+          "#edeef0"
+        ]
+      },
+      "tinta-pizarra": {
+        "role": "neutral",
+        "displayName": "Tinta pizarra",
+        "canonical": "light-dark(#1b2436, #e3e8f0)",
+        "tonalRamp": [
+          "#080b12",
+          "#1b2436",
+          "#364053",
+          "#535e73",
+          "#758097",
+          "#99a5bc",
+          "#becbe3",
+          "#e9effa"
+        ]
+      },
+      "tinta-tenue": {
+        "role": "neutral",
+        "displayName": "Tinta tenue",
+        "canonical": "light-dark(#525d75, #9da8bc)",
+        "tonalRamp": [
+          "#080b13",
+          "#1a2338",
+          "#353f56",
+          "#525d75",
+          "#74809a",
+          "#98a5bf",
+          "#becbe6",
+          "#e8effb"
+        ]
+      },
+      "linea": {
+        "role": "neutral",
+        "displayName": "Línea",
+        "canonical": "light-dark(#d3d9e2, #2a3448)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#20242b",
+          "#3b4047",
+          "#595e66",
+          "#7b8189",
+          "#9fa5ae",
+          "#c5cbd4",
+          "#eceff3"
+        ]
+      },
+      "linea-fuerte": {
+        "role": "neutral",
+        "displayName": "Línea fuerte",
+        "canonical": "light-dark(#97a3b6, #4b5872)",
+        "tonalRamp": [
+          "#080b11",
+          "#1b2433",
+          "#364050",
+          "#535e6f",
+          "#758193",
+          "#99a5b8",
+          "#bfcbdf",
+          "#e9eff8"
+        ]
+      },
+      "cajon-azul-tinta": {
+        "role": "secondary",
+        "displayName": "Cajón azul tinta",
+        "canonical": "light-dark(#1f2a44, #1b2742)",
+        "tonalRamp": [
+          "#070b15",
+          "#18233c",
+          "#333f5b",
+          "#505d7b",
+          "#72809f",
+          "#96a5c5",
+          "#bbcbec",
+          "#e7effe"
+        ]
+      },
+      "cajon-azul-claro": {
+        "role": "secondary",
+        "displayName": "Cajón azul claro",
+        "canonical": "light-dark(#2a3859, #26345a)",
+        "tonalRamp": [
+          "#060b17",
+          "#162241",
+          "#303f60",
+          "#4d5d81",
+          "#6f80a5",
+          "#93a4cc",
+          "#b8caf3",
+          "#e6efff"
+        ]
+      },
+      "cajon-tinta": {
+        "role": "secondary",
+        "displayName": "Tinta de cajón",
+        "canonical": "#e8ecf4",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#21242a",
+          "#3d4046",
+          "#5a5e64",
+          "#7d8087",
+          "#a1a5ac",
+          "#c7cbd2",
+          "#edeef2"
+        ]
+      },
+      "cajon-tinta-tenue": {
+        "role": "secondary",
+        "displayName": "Tinta de cajón tenue",
+        "canonical": "#a9b4c9",
+        "tonalRamp": [
+          "#080b11",
+          "#1c2434",
+          "#374051",
+          "#545e70",
+          "#768194",
+          "#9aa5ba",
+          "#c0cbe0",
+          "#e9eff9"
+        ]
+      },
+      "renglon-azul": {
+        "role": "secondary",
+        "displayName": "Renglón azul",
+        "canonical": "light-dark(#cfdaeb, #243350)",
+        "tonalRamp": [
+          "#080b10",
+          "#1c2431",
+          "#37404e",
+          "#555e6d",
+          "#778190",
+          "#9ba5b5",
+          "#c0cbdc",
+          "#eaeff7"
+        ]
+      },
+      "rojo-sello": {
+        "role": "primary",
+        "displayName": "Rojo de sello",
+        "canonical": "light-dark(#c4302b, #ff6f62)",
+        "tonalRamp": [
+          "#250000",
+          "#620000",
+          "#880000",
+          "#ae1417",
+          "#d9453d",
+          "#ff6d61",
+          "#ff9586",
+          "#ffdad0"
+        ]
+      },
+      "rojo-sello-hondo": {
+        "role": "primary",
+        "displayName": "Rojo de sello hondo",
+        "canonical": "light-dark(#a2231f, #ff9086)",
+        "tonalRamp": [
+          "#220000",
+          "#5c0000",
+          "#810000",
+          "#a62823",
+          "#d05046",
+          "#fa7669",
+          "#ff9d8e",
+          "#ffdcd4"
+        ]
+      },
+      "rojo-sello-labio": {
+        "role": "primary",
+        "displayName": "Labio del sello",
+        "canonical": "light-dark(#7d1612, #a3231f)",
+        "tonalRamp": [
+          "#1f0000",
+          "#550000",
+          "#78100d",
+          "#9d362e",
+          "#c55b4f",
+          "#ef8073",
+          "#ffa697",
+          "#ffe0d7"
+        ]
+      },
+      "lapiz": {
+        "role": "neutral",
+        "displayName": "Lápiz",
+        "canonical": "light-dark(#8791a5, #6f7a91)",
+        "tonalRamp": [
+          "#080b11",
+          "#1c2434",
+          "#374051",
+          "#555e70",
+          "#778094",
+          "#9ba5b9",
+          "#c0cbe0",
+          "#eaeff9"
+        ]
+      },
+      "error": {
+        "role": "state",
+        "displayName": "Error",
+        "canonical": "light-dark(#b42318, #ff8a7e)",
+        "tonalRamp": [
+          "#240000",
+          "#610000",
+          "#870000",
+          "#ad1a10",
+          "#d74839",
+          "#ff705d",
+          "#ff9782",
+          "#ffdbcf"
+        ]
+      },
+      "aviso-ambar": {
+        "role": "state",
+        "displayName": "Aviso ámbar",
+        "canonical": "light-dark(#8a5a00, #f0c062)",
+        "tonalRamp": [
+          "#170700",
+          "#411500",
+          "#613300",
+          "#815200",
+          "#a7752b",
+          "#cd9a53",
+          "#f5c079",
+          "#ffeacb"
+        ]
+      },
+      "codigo-fondo": {
+        "role": "neutral",
+        "displayName": "Fondo de código",
+        "canonical": "#182238",
+        "tonalRamp": [
+          "#070b14",
+          "#19233a",
+          "#343f57",
+          "#515e77",
+          "#73809b",
+          "#97a5c1",
+          "#bccbe8",
+          "#e8effc"
+        ]
+      },
+      "codigo-tinta": {
+        "role": "neutral",
+        "displayName": "Tinta de código",
+        "canonical": "#e6ebf4",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#21242b",
+          "#3c4047",
+          "#5a5e65",
+          "#7c8088",
+          "#a0a5ad",
+          "#c6cbd3",
+          "#eceef3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Pregunta de la portada y títulos de curso y de lección."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Títulos de sección."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Títulos de ficha del índice y de la ficha de práctica."
+      },
+      "lectura": {
+        "displayName": "Lectura",
+        "purpose": "Markdown de la lección en .prose-lesson."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interfaz y texto corto."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": ".meta: datos secundarios y migas de pan."
+      },
+      "dato": {
+        "displayName": "Dato de ficha",
+        "purpose": ".dato: clasificación, fechas, horas, refs y contadores."
+      },
+      "sello": {
+        "displayName": "Sello",
+        "purpose": ".sello: único lugar con mayúsculas."
+      },
+      "codigo": {
+        "displayName": "Código",
+        "purpose": "Bloques pre y código en línea."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ficha",
+        "value": "0 1px 0 light-dark(#1b24360f, #00000066), 0 10px 22px -14px light-dark(#1f2a4466, #000000b3)",
+        "purpose": "Toda .ficha; la única sombra de superficie."
+      },
+      {
+        "name": "labio-sello",
+        "value": "0 2px 0 light-dark(#7d1612, #a3231f)",
+        "purpose": "Solo .btn-sello; pasa a 0 0 0 al pulsar."
+      },
+      {
+        "name": "ficha-senalada",
+        "value": "0 0 0 2px var(--sello), var(--ficha-sombra)",
+        "purpose": "Ficha bibliográfica en :target."
+      },
+      {
+        "name": "sello-borde",
+        "value": "inset 0 0 0 1px currentColor",
+        "purpose": "Segundo filete del borde doble de .sello."
+      }
+    ],
+    "motion": [
+      {
+        "name": "tecla",
+        "value": "0.15s cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Botones: translate -1px al pasar, +1px al pulsar."
+      },
+      {
+        "name": "ficha-sube",
+        "value": "0.8s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": ".sube: la ficha principal sube 2.5rem desde el cajón, una vez."
+      },
+      {
+        "name": "sello-golpe",
+        "value": "0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.55s",
+        "purpose": ".sella: escala 1.6 con desenfoque de 2px a 1."
+      },
+      {
+        "name": "objetivo-trazo",
+        "value": "0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.35s",
+        "purpose": ".objetivo: subrayado rojo de 0% a 100%."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "@4xl (contenedor)",
+        "value": "56rem"
+      },
+      {
+        "name": "@5xl (contenedor)",
+        "value": "64rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón sello",
+      "kind": "button",
+      "refersTo": "button-sello",
+      "description": "Acción principal de cada zona.",
+      "html": "<button class=\"ds-btn ds-btn-sello\">Generar curso</button>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:2.875rem;padding:0 1.25rem;border:1px solid transparent;border-radius:4px;font-weight:700;font-size:1rem;line-height:1.15;cursor:pointer;transition:background-color .15s,border-color .15s,translate .15s cubic-bezier(.2,.8,.2,1),box-shadow .15s} .ds-btn:hover{translate:0 -1px} .ds-btn:active{translate:0 1px} .ds-btn:focus-visible{outline:2px solid var(--sello);outline-offset:2px} .ds-btn-sello{background:var(--sello);color:#fff;box-shadow:0 2px 0 #7d1612} .ds-btn-sello:hover{background:var(--sello-hover)} .ds-btn-sello:active{box-shadow:0 0 0 #7d1612}"
+    },
+    {
+      "name": "Botón discreto",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Acción secundaria junto al botón sello.",
+      "html": "<button class=\"ds-btn ds-btn-quiet\">Volver a intentar</button>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:2.875rem;padding:0 1.25rem;border:1px solid transparent;border-radius:4px;font-weight:700;font-size:1rem;line-height:1.15;cursor:pointer;transition:background-color .15s,border-color .15s,translate .15s cubic-bezier(.2,.8,.2,1),box-shadow .15s} .ds-btn:hover{translate:0 -1px} .ds-btn:active{translate:0 1px} .ds-btn:focus-visible{outline:2px solid var(--sello);outline-offset:2px} .ds-btn-quiet{background:var(--surface);color:var(--ink);border-color:var(--line-strong)} .ds-btn-quiet:hover{border-color:var(--ink)}"
+    },
+    {
+      "name": "Ficha con cabecera",
+      "kind": "card",
+      "refersTo": "ficha",
+      "description": "Unidad base: datos a máquina, raya roja y cuerpo.",
+      "html": "<article class=\"ds-ficha\"><div class=\"ds-cab\"><span class=\"ds-dato ds-rojo\">PC.2</span><span class=\"ds-dato ds-tenue\">Lista</span></div><div class=\"ds-cuerpo\"><h3>Operadores &amp; y *</h3><p>Al terminar podrás desreferenciar un puntero.</p></div></article>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-ficha{background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:var(--ficha-sombra);overflow:hidden;max-width:28rem} .ds-cab{display:flex;justify-content:space-between;padding:1rem 1.25rem .625rem;border-bottom:2px solid var(--sello)} .ds-dato{font-family:'Courier Prime','Courier New',monospace;font-size:.875rem} .ds-rojo{color:var(--sello)} .ds-tenue{color:var(--ink-muted)} .ds-cuerpo{padding:1.25rem} .ds-cuerpo h3{font-family:Literata,Georgia,serif;font-weight:600;font-size:1.35rem;margin:0} .ds-cuerpo p{color:var(--ink-muted);margin:.4rem 0 0}"
+    },
+    {
+      "name": "Cajón",
+      "kind": "custom",
+      "refersTo": "cajon",
+      "description": "Marco azul tinta que contiene fichas.",
+      "html": "<section class=\"ds-cajon\"><div class=\"ds-tab\">Punteros en C</div><div class=\"ds-f\">Ficha nueva</div></section>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-cajon{background:var(--cajon);color:var(--cajon-ink);border-radius:14px;padding:1rem .75rem .75rem} .ds-tab{display:inline-block;font-family:'Courier Prime',monospace;font-size:.875rem;background:#e9ebef;color:var(--ink);border-radius:6px 6px 0 0;padding:.6rem 1rem 1rem;margin:0 0 -6px 1rem} .ds-f{position:relative;background:var(--surface);color:var(--ink-muted);font-family:'Courier Prime',monospace;border-radius:6px;padding:1rem 1.25rem;border-bottom:0;box-shadow:var(--ficha-sombra)}"
+    },
+    {
+      "name": "Sello de estado",
+      "kind": "chip",
+      "refersTo": "sello-estado",
+      "description": "Estado como sello de goma; lo pendiente, a lápiz.",
+      "html": "<span class=\"ds-sello\">Lista</span> <span class=\"ds-sello ds-lapiz\">En cola</span>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-sello{display:inline-flex;align-items:center;padding:.2em .55em;border:2px solid currentColor;border-radius:3px;box-shadow:inset 0 0 0 1px currentColor;font-family:'Courier Prime',monospace;font-weight:700;font-size:.8rem;line-height:1.1;letter-spacing:.06em;text-transform:uppercase;rotate:-4deg;opacity:.92;color:var(--sello)} .ds-lapiz{border-style:dashed;box-shadow:none;rotate:0deg;color:var(--lapiz)}"
+    },
+    {
+      "name": "Campo del tema",
+      "kind": "input",
+      "refersTo": "input-tema",
+      "description": "Campo único de la portada, a máquina.",
+      "html": "<input class=\"ds-input\" placeholder=\"Por ejemplo: punteros en C\">",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-input{min-height:3.5rem;width:100%;max-width:28rem;box-sizing:border-box;border:2px solid var(--ink);border-radius:4px;background:var(--surface);color:var(--ink);padding:0 1rem;font-family:'Courier Prime',monospace;font-size:1.15rem} .ds-input:focus-visible{outline:none;border-color:var(--sello)}"
+    },
+    {
+      "name": "Chip de idea",
+      "kind": "chip",
+      "refersTo": "chip-idea",
+      "description": "Sugerencia de tema que rellena el campo.",
+      "html": "<button class=\"ds-chip\">Fotosíntesis</button>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-chip{min-height:2.75rem;padding:0 .75rem;border:1px solid var(--line-strong);border-radius:3px;background:var(--surface);color:var(--ink);font:inherit;font-size:.95rem;cursor:pointer;transition:color .15s,border-color .15s,translate .15s} .ds-chip:hover{translate:0 -1px;border-color:var(--sello);color:var(--sello)} .ds-chip:focus-visible{outline:2px solid var(--sello);outline-offset:2px} .ds-chip:active{translate:0 0}"
+    },
+    {
+      "name": "Ref de cita",
+      "kind": "custom",
+      "refersTo": "cite-ref",
+      "description": "Marca [S1] enlazada a su ficha bibliográfica.",
+      "html": "<p class=\"ds-p\">Un puntero guarda una dirección<a class=\"ds-ref\" href=\"#\">S1</a>.</p>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-p{font-family:Literata,Georgia,serif;font-size:1.125rem;line-height:1.75} .ds-ref{font-family:'Courier Prime',monospace;font-size:.78em;font-weight:700;vertical-align:.28em;text-decoration:none;color:var(--sello);background:var(--sello-soft);border-radius:2px;padding:.05em .3em;margin-inline:.1em} .ds-ref:hover{background:var(--sello);color:#fff} .ds-ref:focus-visible{outline:2px solid var(--sello);outline-offset:2px}"
+    },
+    {
+      "name": "Pestaña de índice",
+      "kind": "nav",
+      "refersTo": "ficha",
+      "description": "Guía de fichero con la clasificación, abierta o a lápiz.",
+      "html": "<div><span class=\"ds-pest\">PC.1</span><div class=\"ds-guia\">Tipos y declaración</div><span class=\"ds-pest ds-pend\" style=\"margin-left:33%\">PC.2</span><div class=\"ds-guia ds-pend\">Operadores &amp; y *</div></div>",
+      "css": ":host{--paper:#e6e9ee;--surface:#fff;--ink:#1b2436;--ink-muted:#525d75;--line:#d3d9e2;--line-strong:#97a3b6;--cajon:#1f2a44;--cajon-ink:#e8ecf4;--renglon:#cfdaeb;--sello:#c4302b;--sello-hover:#a2231f;--sello-soft:#c4302b14;--lapiz:#8791a5;--ficha-sombra:0 1px 0 #1b24360f,0 10px 22px -14px #1f2a4466;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;color:var(--ink)} .ds-pest{display:inline-block;font-family:'Courier Prime',monospace;font-size:.875rem;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:var(--surface);color:var(--sello);padding:.375rem 1rem .25rem;margin-bottom:-1px;position:relative} .ds-guia{background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:var(--ficha-sombra);padding:1rem 1.25rem;font-family:Literata,Georgia,serif;font-weight:600;font-size:1.35rem;margin-bottom:1rem} .ds-pest.ds-pend{border-style:dashed;border-color:var(--line-strong);background:var(--paper);color:var(--lapiz)} .ds-guia.ds-pend{background:transparent;border-style:dashed;border-color:var(--line-strong);box-shadow:none;color:var(--ink-muted)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El fichero de biblioteca",
+    "overview": "Aprendiendo se estudia como se consulta un fichero de biblioteca. Cada curso es un cajón azul tinta que enmarca; cada lección, una ficha blanca con su número de clasificación a máquina (`PC.2` para la segunda lección de «Punteros en C», calculado por `src/lib/call-number.ts`); cada fuente, una ficha bibliográfica; y la actividad de los agentes, una tarjeta de préstamo con la hora de cada sello. El material manda: suelo gris acero de archivero, cartulina con renglones azules, raya roja que separa los datos del cuerpo y un sello de goma que entinta lo terminado.\n\nEl sistema funciona como un ciclorama: solo lo activo se ve completo. Una ficha lista tiene borde, sombra de cartulina y pestaña entintada; una ficha pendiente es un contorno punteado a lápiz, sin tinta ni sombra. La lectura larga vive en Literata sobre cartulina lisa, sin renglones ni ornamento. La interfaz habla en Atkinson Hyperlegible, y la máquina de escribir (Courier Prime) se reserva para lo que en una ficha real se teclea.\n\nRechaza el panel SaaS de tarjetas redondeadas y el libro crema con serif: nada de esquinas grandes en las fichas, nada de fondos crema, nada de rótulos en mayúsculas sobre los titulares.",
+    "keyCharacteristics": [
+      "Cajón azul tinta (oscuro en ambos temas) que contiene fichas blancas.",
+      "Un solo color que se pulsa: el rojo de sello.",
+      "Raya roja de cabecera de 2px en cada ficha con datos.",
+      "Lo pendiente a lápiz y punteado; lo listo, entintado y sellado.",
+      "Courier Prime solo para datos de ficha; Literata para leer y titular.",
+      "Tema claro por defecto; el oscuro se activa con el interruptor y todos los colores usan `light-dark()`."
+    ],
+    "rules": [
+      {
+        "name": "The Sello Único Rule",
+        "body": "El rojo de sello es el único color que se pulsa y el que entinta lo terminado; si algo es rojo y no se puede pulsar, es una raya de cabecera, una ref o un sello.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cajón Oscuro Rule",
+        "body": "El cajón es azul tinta en los dos temas; nunca se aclara para el modo claro ni se usa como fondo de lectura.",
+        "section": "colors"
+      },
+      {
+        "name": "The Máquina de Escribir Rule",
+        "body": "Courier Prime solo para lo que se teclea en una ficha: clasificación (`PC`, `PC.2`, «PC.1 a PC.3»), fechas, horas de la actividad, refs `[S1]`, contadores («1 de 2»), cabeceras de columna de la tarjeta de préstamo, pestañas de cursos y el campo del tema. Nunca para titulares, párrafos ni botones.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mayúsculas del Sello Rule",
+        "body": "Las mayúsculas existen solo dentro de `.sello`, porque son las del sello de goma real; ningún rótulo, botón ni titular va en mayúsculas.",
+        "section": "typography"
+      },
+      {
+        "name": "The Cartulina Rule",
+        "body": "Solo las fichas proyectan sombra, y siempre la misma; lo pendiente no tiene sombra.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Lápiz Rule",
+        "body": "Lo pendiente se dibuja a lápiz: borde punteado en línea fuerte o lápiz, sin relleno de cartulina, sin sombra, sin giro y en color lápiz. Solo lo activo o listo se entinta.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** abrir cada ficha con datos con `.ficha-cabecera`: datos a máquina arriba y la raya roja de 2px debajo.",
+      "**Do** numerar las lecciones con la clasificación de `callNumber()` (`PC.1`, `PC.2`), en Courier Prime y en rojo de sello.",
+      "**Do** dibujar lo pendiente con `.lapiz` o borde punteado en línea fuerte, sin sombra.",
+      "**Do** marcar «correcto» con la tinta del cajón (#1f2a44), nunca en verde.",
+      "**Do** definir cada color nuevo con `light-dark()` en `:root` y exponerlo en `@theme inline`.",
+      "**Do** mantener la lectura larga en Literata a 1.125rem con interlínea de 1.75 y 68ch sobre cartulina lisa.",
+      "**Do** usar `.renglones` solo en textos cortos (la entradilla de la portada), con `line-height: 2.25rem`."
+    ],
+    "donts": [
+      "**Don't** usar el rojo de sello para decorar: solo acciones, foco, refs, rayas de cabecera, clasificación y sellos.",
+      "**Don't** poner Courier Prime en titulares, párrafos, botones u opciones del quiz.",
+      "**Don't** escribir rótulos, botones ni titulares en mayúsculas; las mayúsculas son exclusivas de `.sello`.",
+      "**Don't** poner rótulos pequeños sobre los titulares (eyebrows): la clasificación vive en la cabecera de la ficha, no encima del h1.",
+      "**Don't** redondear las fichas más de 6px ni el cajón más de 14px.",
+      "**Don't** añadir sombras distintas de la sombra de ficha, ni el labio del sello fuera de `.btn-sello` y de «Siguiente lección».",
+      "**Don't** poner renglones bajo la lección larga ni fondos crema.",
+      "**Don't** fijar en pantalla nada más que las columnas laterales de consulta."
+    ]
+  }
+}

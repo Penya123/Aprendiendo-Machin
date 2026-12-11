@@ -6,10 +6,10 @@ export type StatusTone = "neutral" | "progress" | "success" | "warning" | "dange
 
 export const STATUS_META: Record<AnyStatus, { label: string; tone: StatusTone }> = {
   queued: { label: "En cola", tone: "neutral" },
-  generating: { label: "Generando", tone: "progress" },
+  generating: { label: "En preparación", tone: "progress" },
   ready: { label: "Lista", tone: "success" },
   partial: { label: "Parcial", tone: "warning" },
-  needs_review: { label: "Requiere revisión", tone: "warning" },
+  needs_review: { label: "En revisión", tone: "warning" },
   failed: { label: "Falló", tone: "danger" },
 };
 
