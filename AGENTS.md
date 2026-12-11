@@ -64,13 +64,14 @@ SUPABASE_URL=
 SUPABASE_SECRET_KEY=
 AI_GATEWAY_API_KEY=
 GENERATION_QUEUE_URL=             # URL de la cola SQS
-CORS_ORIGIN=                      # dominio de Vercel, p. ej. https://aprendiendo.vercel.app
+CORS_ORIGIN=                      # orígenes permitidos, separados por comas
+PORT=8787                         # solo en local
 ```
 
 **Configuración de Supabase**
 
 1. En el panel de Supabase, activar **Anonymous sign-ins** (Authentication → Sign In / Providers). Sin esto no hay sesión anónima y RLS bloquea todo.
-2. Aplicar `supabase/migrations/0001_init.sql` con `supabase db push` o pegándolo en el SQL Editor.
+2. Aplicar en orden las migraciones de `supabase/migrations/` (`0001`, `0002`) con `supabase db push` o pegándolas en el SQL Editor.
 3. Opcional: si el frontend se suscribe con `supabase.channel(...)` para ver el índice y el estado sin polling, descomentar la última línea de la migración, que agrega `courses`, `units`, `reinforcements` y `workflow_events` a la publicación de Realtime.
 
 Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. El frontend ya trae un **modo demo**: si `NEXT_PUBLIC_API_URL` está vacío, usa una API simulada en el navegador (`frontend/src/lib/mock-api.ts`) que imita el contrato completo, incluido el refuerzo tras un error. Al definir la variable pasa a llamar al backend real sin otros cambios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
@@ -91,6 +92,7 @@ package.json                      # npm workspaces: frontend, backend, packages/
 supabase/                         # BACKEND
   migrations/
     0001_init.sql                 # esquema inicial + RLS
+    0002_courses_solo_servidor.sql
 packages/
   contracts/                      # COMPARTIDO, lo publica Backend primero (@deskathon/contracts)
     package.json
@@ -137,7 +139,10 @@ backend/                          # BACKEND · API + worker en AWS
         courses.ts                # POST /api/courses → 202 { courseId } · GET /api/courses/:courseId
         units.ts                  # GET /api/units/:unitId
         quiz-attempts.ts          # POST /api/units/:unitId/quiz-attempts (EVALUACIÓN)
+    config.ts                     # valida las variables de entorno
     agents/                       # AGENTES
+      types.ts                    # interfaz Agents: lo que el workflow espera de cada agente
+      mock.ts                     # agentes simulados, para desarrollo
       model.ts                    # gateway + openai/gpt-5.4-mini
       designer.ts                 # planear, redactar, reforzar
       researcher.ts               # parallelSearch
@@ -146,7 +151,8 @@ backend/                          # BACKEND · API + worker en AWS
     workflows/                    # BACKEND + AGENTES
       generate-course.ts          # planear → investigar → redactar → revisar → guardar
       generate-reinforcement.ts
-      queue.ts                    # encolar trabajos en SQS
+      process-job.ts              # ejecuta un mensaje; cierra como failed tras el último intento
+      queue.ts                    # mensajes de la cola y cola local; falta SQS
     evaluation/                   # EVALUACIÓN
       grade.ts                    # califica en código, detecta objetivo fallado
       trigger-reinforcement.ts
@@ -180,15 +186,15 @@ El esquema inicial está en `supabase/migrations/0001_init.sql`. Los cambios pos
 **Modelo de acceso**
 
 - Cada alumno usa una **sesión anónima** de Supabase Auth (`auth.uid()`).
-- El navegador (rol `authenticated`) solo puede **leer** sus propios datos y **crear su curso** (columnas `topic`, `level`, `lesson_count`, con `status = 'queued'`).
-- Todo lo demás (generación, calificación, refuerzo, eventos) lo escribe el **servidor** con `SUPABASE_SECRET_KEY`, que se salta RLS. Al escribir con ese cliente, comprobar en código que el curso o la unidad pertenecen al usuario de la sesión.
+- El navegador (rol `authenticated`) solo puede **leer** sus propios datos. La migración `0002` le quita el permiso de crear cursos que daba `0001`: se crean con `POST /api/courses`.
+- Todo lo demás (cursos, generación, calificación, refuerzo, eventos) lo escribe el **servidor** con `SUPABASE_SECRET_KEY`, que se salta RLS. Al escribir con ese cliente, comprobar en código que el curso o la unidad pertenecen al usuario de la sesión.
 - `question_answers` tiene RLS activado **sin políticas** y sin privilegios para `anon` ni `authenticated`: solo el servidor la lee. La respuesta correcta y su justificación se devuelven en el resultado del intento, nunca en `GET /api/units/:unitId`.
 
 **Tablas**
 
 | Tabla | Contenido | Quién escribe |
 | --- | --- | --- |
-| `courses` | Tema, título, resumen, `level`, `lesson_count`, estado, `workflow_run_id`, error. | Navegador crea; servidor actualiza |
+| `courses` | Tema, título, resumen, `level`, `lesson_count`, estado, `workflow_run_id`, error. | Servidor |
 | `units` | Lecciones del índice: posición, título, objetivo, estado, `lesson_markdown`, `example_markdown`, `exercise` (JSON), `review_notes`, `revision_round`. Se crean al guardar el plan y se actualizan por ID. | Servidor |
 | `sources` | Fuentes del Investigador por unidad: `ref` asignado por la app (p. ej. `S1`), título, URL, fragmentos, búsqueda que la produjo. | Servidor |
 | `citations` | Afirmación de la lección + fragmento que la respalda, apuntando a una fuente de la misma unidad. | Servidor |
@@ -262,10 +268,13 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. `backend/` todavía necesita su `package.json`. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
+| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. |
-| `backend/` | Sin código todavía. Sigue la API local con Hono y agentes simulados; después, los agentes reales y AWS. |
+| `backend/` · API y workflow | Escritos, con 11 pruebas en verde: crear curso, consultar curso y lección, cola local y generación con **agentes simulados**. **Falta probarlos contra el proyecto real de Supabase.** |
+| `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
+| `backend/` · agentes reales | Pendiente: implementar la interfaz `Agents` de `backend/src/agents/types.ts`. |
+| AWS y despliegue automático de Vercel | Pendiente. El frontend está publicado en https://aprendiendo-frontend-pied.vercel.app en modo demo. |
 | Classroom | Ampliación: se retoma después de grabar el recorrido principal. |
 
 **Para empezar:** `npm install` desde la raíz. `npm run typecheck` y `npm test` comprueban los contratos.
@@ -276,9 +285,28 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 
 **Decisiones que afectan a todos**
 
-- **Los cursos se crean solo con `POST /api/courses`.** La migración `0001` también permite insertarlos desde el navegador, pero esos cursos no entrarían a la cola y se quedarían en `queued`. Queda pendiente quitar ese permiso en una migración `0002`.
+- **Los cursos se crean solo con `POST /api/courses`**, que también los encola. La migración `0002` impide crearlos desde el navegador.
 - `GET /api/courses/:courseId` incluye `events` para mostrar la actividad real de los agentes.
 - `GET /api/units/:unitId` incluye `latestResult` para conservar el resultado del quiz al recargar.
 - Se puede contestar todo el quiz o solo algunas preguntas. Cada objetivo fallado genera su propia práctica, así que `reinforcements` es una lista.
 - `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
 - Los fragmentos de las fuentes en los fixtures son textos de ejemplo, no citas literales. No usarlos en la grabación.
+- Las unidades y prácticas en `needs_review` también traen contenido, y su quiz se puede contestar.
+- Todo termina en un estado final. Cada trabajo tiene 2 intentos; después, la unidad o el curso pasa a `failed`. Si no, el frontend sondearía para siempre.
+- Una cita a una fuente que no existe impide aprobar la lección, aunque el Revisor la acepte.
+- Los errores técnicos se quedan en la consola del servidor; el alumno ve un mensaje corto.
+
+**Probar el backend en local**
+
+1. Aplicar las migraciones `0001` y `0002`, y activar **Anonymous sign-ins** en Supabase.
+2. Copiar `backend/.env.example` a `backend/.env` y completar `SUPABASE_URL` y `SUPABASE_SECRET_KEY`.
+3. `npm run dev -w backend` arranca la API y el worker en `http://localhost:8787`. `GET /health` comprueba que responde.
+4. En `frontend/.env.local`, definir `NEXT_PUBLIC_API_URL=http://localhost:8787` y las dos variables públicas de Supabase; luego `npm run dev -w frontend`.
+
+La cola local vive en memoria. Al reiniciar, la API retoma los cursos que esa misma máquina dejó a medias.
+
+**Siguiente para cada rol**
+
+- **Agentes:** crear los agentes reales con la interfaz `Agents` y sustituir `createMockAgents()` en `backend/src/local.ts`. El Diseñador debe citar en el texto como `[S1]`, con los `ref` que recibe, y `plan` debe devolver exactamente `lessonCount` unidades. Si un agente lanza un error, el workflow reintenta el trabajo.
+- **Evaluación:** crear `backend/src/http/routes/quiz-attempts.ts`. Aceptar intentos con la unidad en `ready` o `needs_review` (si no, `unit_not_ready`), comprobar que la unidad es del alumno y guardar el intento en un solo `insert`. Al repetir un error, reutilizar la fila de `reinforcements` y volver a generarla si estaba en `failed`.
+- **Frontend:** en `use-polled-resource.ts`, seguir sondeando tras un fallo de red o un 5xx; hoy una sola consulta fallida congela la pantalla. Cambiar `typecheck` a `next typegen && tsc --noEmit` para que funcione en un clon nuevo.
