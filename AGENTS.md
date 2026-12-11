@@ -109,7 +109,7 @@ frontend/                         # FRONTEND · Next.js en Vercel (Root Director
   public/
   src/
     app/
-      globals.css                 # tokens y clases del estilo editorial (rotulo, titular, hoja, btn…), tema, progreso, prosa
+      globals.css                 # tokens y clases del «cuaderno de estudio» (heading, panel, btn, marca…), tema, progreso, prosa
       page.tsx                    # portada: campo topic + "Generar curso"
       courses/[courseId]/
         page.tsx                  # índice + estado de generación
@@ -270,6 +270,11 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 | --- | --- |
 | Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
+| `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo «cuaderno de estudio» para uso diario (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. |
+| `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
+| `backend/` · quiz y refuerzo | Pendiente `POST /api/units/:unitId/quiz-attempts` (por ahora responde 404). `GET /api/units/:unitId` ya devuelve `latestResult` y `reinforcements` si existen en la base. |
+| `backend/` · agentes reales | Planear, investigar, redactar y revisar están conectados al workflow. `AGENTS=real` usa el planificador real; `mock` conserva el simulado. El refuerzo y su revisión están exportados y disponibles en `agents.reforzar`; Evaluación conecta su ruta y guardado. |
+| AWS y despliegue automático de Vercel | Pendiente. El frontend está publicado en https://aprendiendo-frontend-pied.vercel.app en modo demo. |
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo editorial inspirado en el Deskathon (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, calificar el quiz, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). **Falta probarlos contra el proyecto real de Supabase.** |
 | `backend/` · quiz y refuerzo | Escritos: `POST /api/units/:unitId/quiz-attempts` califica en código, guarda el intento y encola una práctica por objetivo fallado. Probado con la base de datos simulada. |
@@ -285,9 +290,11 @@ Actualizado el jueves 10 de diciembre de 2026. **Entrega: sábado 12 a las 11:00
 
 **Estilo visual** (frontend; reutilizarlo también en `deska-panel/` para que el bono se vea igual)
 
-- Estilo editorial de «gabinete de estudio», con la esencia de la página del Deskathon sin copiarla: papel con grano, tinta casi negra, óxido (`--brand`) para enlaces y acciones, ocre (`--accent`) para rótulos y refuerzo, esquinas rectas y numeración romana.
-- Fuentes con `next/font`: **Newsreader** (lectura y titulares), **Host Grotesk** (interfaz y botones), **Geist Mono** (rótulos y código) y **Jacquard 24** solo para capitulares y números romanos.
-- Tokens en `frontend/src/app/globals.css` con `light-dark()`. Clases de componente en `@layer components`: `.rotulo`, `.rombo`, `.titular`, `.gotica`, `.hoja`, `.btn` + `.btn-tinta`/`.btn-line`, `.chip`, `.regla`, `.cinta` y `.capitular`. Usar `bg-tinta`/`text-tinta-ink` para superficies de tinta sólida. No volver a `rounded-xl` ni a colores sueltos: el radio global ya está casi en cero.
+- «Cuaderno de estudio», pensado para leer a diario: fondo gris verdoso frío (no crema), tinta pizarra, verde pizarra (`--brand`) para acciones, enlaces y foco, y amarillo de marcatextos (`--marker`) como único acento llamativo: marcas `[S1]`, refs de fuentes, objetivo de la lección, resultado del quiz y borde del refuerzo. No usar el amarillo para nada más.
+- Fuentes con `next/font`: **Atkinson Hyperlegible Next** (interfaz y texto corto), **Literata** (lecciones, titulares; con tamaño óptico) y **Atkinson Hyperlegible Mono** (código).
+- Tokens en `frontend/src/app/globals.css` con `light-dark()`. Clases de componente en `@layer components`: `.heading`, `.meta`, `.panel`, `.btn` + `.btn-primary`/`.btn-quiet`/`.btn-sm`, `.link` y `.marca` (+ `.marca-anim`, el único movimiento automático: el trazo del objetivo al cargar). Radios por jerarquía: 6px controles, 10px paneles.
+- Sin rótulos en mayúsculas, sin números romanos ni separadores ◆/·. Las lecciones se numeran con cifras porque son una secuencia. Textos en minúscula de oración y con verbos claros («Generar curso», «Ver la solución»).
+- Los objetivos se muestran como «Al terminar podrás …» si empiezan con un verbo en infinitivo; conviene que el Diseñador los escriba así.
 - **Tema claro por defecto.** El oscuro solo se activa con el interruptor (`frontend/src/lib/color-scheme.ts`); no se sigue la preferencia del sistema.
 
 **Decisiones que afectan a todos**

@@ -3,11 +3,11 @@ import { AlertIcon, CheckIcon, ClockIcon, XIcon } from "./Icons";
 import { Spinner } from "./Spinner";
 
 const TONE_CLASS: Record<StatusTone, string> = {
-  neutral: "text-ink-muted border-line-strong",
-  progress: "bg-brand-soft text-brand border-brand/40",
-  success: "bg-success-soft text-success border-success/40",
-  warning: "bg-warning-soft text-warning border-warning/40",
-  danger: "bg-danger-soft text-danger border-danger/40",
+  neutral: "bg-surface-muted text-ink-muted",
+  progress: "bg-brand-soft text-brand",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 /** Estado con texto + icono: nunca solo color. */
@@ -16,7 +16,7 @@ export function StatusBadge({ status, label }: { status: AnyStatus; label?: stri
   const text = label ?? meta.label;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-[0.68rem] leading-none font-medium tracking-[0.06em] whitespace-nowrap uppercase ${TONE_CLASS[meta.tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] leading-none font-bold whitespace-nowrap ${TONE_CLASS[meta.tone]}`}
     >
       {meta.tone === "progress" ? (
         <Spinner label={text} className="[--size:0.8rem]" />

@@ -10,7 +10,7 @@ import { usePolledResource } from "@/lib/use-polled-resource";
 import { CourseIndex, canOpenUnit } from "./CourseIndex";
 import { ErrorState } from "./ErrorState";
 import { GenerationProgress } from "./GenerationProgress";
-import { AlertIcon, ArrowRightIcon } from "./Icons";
+import { AlertIcon, ChevronLeftIcon } from "./Icons";
 import { CourseSkeleton } from "./Skeletons";
 import { StatusBadge } from "./StatusBadge";
 
@@ -38,78 +38,67 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
         {announcement}
       </p>
 
-      <nav aria-label="Ruta de navegación" className="rotulo">
-        <Link href="/" className="hover:text-brand hover:underline">
-          Inicio
+      <nav aria-label="Ruta de navegación" className="meta">
+        <Link href="/" className="inline-flex items-center gap-1 hover:text-brand">
+          <ChevronLeftIcon />
+          Todos los cursos
         </Link>
-        <span aria-hidden="true"> / </span>
-        <span aria-current="page">Curso</span>
       </nav>
 
-      <header className="mt-8 max-w-4xl">
-        <p className="rotulo text-accent">
-          Minicurso
-          <span className="rombo" aria-hidden="true" />
-          {LEVEL_LABEL[course.level]}
-          <span className="rombo" aria-hidden="true" />
-          {course.lessonCount} lecciones
+      <header className="mt-6 max-w-3xl">
+        <h1 className="heading text-[clamp(2rem,1.4rem+2.4vw,3.1rem)] leading-[1.1]">{course.title ?? course.topic}</h1>
+        <p className="meta mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span>
+            {LEVEL_LABEL[course.level]}, {course.lessonCount} lecciones
+          </span>
+          {course.status !== "ready" && (
+            <StatusBadge status={course.status} label={`Curso ${COURSE_STATUS_LABEL[course.status].toLowerCase()}`} />
+          )}
         </p>
-        <h1 className="titular mt-4 text-[clamp(2.3rem,1.5rem+3vw,4rem)]">{course.title ?? course.topic}</h1>
         {course.summary ? (
-          <p className="mt-5 max-w-[38em] font-serif text-[1.2rem] leading-snug text-ink-muted">{course.summary}</p>
+          <p className="mt-5 max-w-[60ch] font-serif text-[1.15rem] leading-relaxed text-ink">{course.summary}</p>
         ) : (
-          <p className="mt-5 max-w-[38em] font-serif text-[1.2rem] leading-snug text-ink-muted">
-            Tema: <span className="text-ink">«{course.topic}»</span>. Los agentes están armando el plan del curso.
+          <p className="mt-5 max-w-[60ch] font-serif text-[1.15rem] leading-relaxed text-ink-muted">
+            Estamos armando el plan del curso sobre «{course.topic}». Las lecciones aparecerán aquí en cuanto estén listas.
           </p>
         )}
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <StatusBadge status={course.status} label={`Curso ${COURSE_STATUS_LABEL[course.status].toLowerCase()}`} />
-          {firstOpen && (
-            <Link
-              href={`/courses/${course.id}/units/${firstOpen.id}`}
-              className="btn btn-tinta"
-            >
-              Empezar lección {firstOpen.position}
-              <ArrowRightIcon />
-            </Link>
-          )}
-        </div>
+        {firstOpen && (
+          <Link href={`/courses/${course.id}/units/${firstOpen.id}`} className="btn btn-primary mt-7">
+            Empezar la lección {firstOpen.position}
+          </Link>
+        )}
       </header>
 
       {course.status === "failed" && (
-        <div role="alert" className="mt-8 flex items-start gap-2 border-s-2 border-danger bg-danger-soft p-4 text-danger">
+        <div role="alert" className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg bg-danger-soft p-4 text-danger">
           <AlertIcon className="mt-1 shrink-0" />
           <div>
-            <p className="font-semibold">No se pudo generar el curso.</p>
+            <p className="font-bold">No se pudo generar el curso.</p>
             {course.error && <p className="mt-1 text-sm">{course.error}</p>}
-            <Link href="/" className="mt-2 inline-block text-sm font-semibold underline">
+            <Link href="/" className="mt-2 inline-block text-sm font-bold underline">
               Probar con otro tema
             </Link>
           </div>
         </div>
       )}
       {course.status === "partial" && (
-        <p className="mt-8 flex items-start gap-2 border-s-2 border-warning bg-warning-soft p-4 text-sm text-warning">
-          <AlertIcon className="mt-0.5 shrink-0" />
+        <p className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg bg-warning-soft p-4 text-warning">
+          <AlertIcon className="mt-1 shrink-0" />
           Algunas lecciones quedaron pendientes de revisión. Puedes estudiar las que están listas.
         </p>
       )}
 
       <div className="mt-12 @container">
-        <div className="grid gap-10 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid gap-10 @4xl:grid-cols-[minmax(0,1fr)_21rem] @4xl:gap-14">
           <section aria-labelledby="index-heading">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="index-heading" className="titular text-[2rem]">
-                Índice
-              </h2>
-              {course.units.length > 0 && <p className="rotulo">{course.units.length} lecciones</p>}
-            </div>
-            <hr className="regla mt-3" />
+            <h2 id="index-heading" className="heading text-xl">
+              Lecciones
+            </h2>
             <div className="mt-5">
               {course.units.length > 0 ? (
                 <CourseIndex courseId={course.id} units={course.units} />
               ) : (
-                <p className="border border-dashed border-line-strong bg-surface/60 p-6 font-serif text-lg text-ink-muted">
+                <p className="rounded-lg border border-dashed border-line-strong p-6 text-ink-muted">
                   El índice aparecerá aquí en cuanto el Diseñador lo guarde.
                 </p>
               )}

@@ -9,7 +9,7 @@ const AGENT_ICON: Record<WorkflowAgent, typeof SearchIcon> = {
   system: CogIcon,
 };
 
-const timeFormat = new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const timeFormat = new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit" });
 
 export function GenerationProgress({ course }: { course: CourseResponse }) {
   const ready = course.units.filter((u) => u.status === "ready").length;
@@ -23,13 +23,12 @@ export function GenerationProgress({ course }: { course: CourseResponse }) {
       : "Preparando el índice del curso…";
 
   return (
-    <section aria-labelledby="progress-heading" className="hoja p-5">
-      <p className="rotulo">Taller de los agentes</p>
-      <h2 id="progress-heading" className="titular mt-2 text-[1.6rem]">
-        Progreso de la generación
+    <section aria-labelledby="progress-heading" className="panel p-5">
+      <h2 id="progress-heading" className="heading text-lg">
+        {course.status === "failed" ? "Generación detenida" : planned && ready === total ? "Curso listo" : "Preparando tu curso"}
       </h2>
 
-      <label htmlFor="course-progress" className="mt-4 block font-serif text-ink-muted">
+      <label htmlFor="course-progress" className="meta mt-3 block">
         {progressLabel}
       </label>
       {planned ? (
@@ -39,25 +38,25 @@ export function GenerationProgress({ course }: { course: CourseResponse }) {
       )}
 
       {events.length > 0 && (
-        <div className="mt-5">
-          <h3 className="rotulo">Actividad de los agentes</h3>
-          <ol className="mt-2 divide-y divide-line border-y border-line">
+        <div className="mt-6">
+          <h3 className="text-sm font-bold text-ink">Lo que hicieron los agentes</h3>
+          <ol className="mt-3 space-y-3">
             {events.map((event) => {
               const Icon = event.step === "error" ? AlertIcon : AGENT_ICON[event.agent];
               return (
-                <li key={event.id} className="flex items-start gap-2.5 py-2.5 text-sm">
+                <li key={event.id} className="flex items-start gap-3 text-sm">
                   <span
-                    className={`mt-0.5 inline-grid size-6 shrink-0 place-items-center border ${
-                      event.step === "error" ? "border-danger/40 bg-danger-soft text-danger" : "border-line text-brand"
+                    className={`inline-grid size-7 shrink-0 place-items-center rounded-full ${
+                      event.step === "error" ? "bg-danger-soft text-danger" : "bg-surface-muted text-brand"
                     }`}
                   >
                     <Icon />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="font-bold tracking-[-0.01em] text-ink">{AGENT_LABEL[event.agent]}</span>
-                    <span className="text-ink-muted"> · {event.message}</span>
+                  <span className="min-w-0 flex-1 pt-1">
+                    <span className="font-bold text-ink">{AGENT_LABEL[event.agent]}:</span>{" "}
+                    <span className="text-ink-muted">{event.message}</span>
                   </span>
-                  <time dateTime={event.createdAt} className="shrink-0 font-mono text-[0.7rem] text-ink-muted tabular-nums">
+                  <time dateTime={event.createdAt} className="meta shrink-0 pt-1 text-xs tabular-nums">
                     {timeFormat.format(new Date(event.createdAt))}
                   </time>
                 </li>

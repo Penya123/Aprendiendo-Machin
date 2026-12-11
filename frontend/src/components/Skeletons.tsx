@@ -1,7 +1,7 @@
 import { Spinner } from "./Spinner";
 
 function Bar({ className = "" }: { className?: string }) {
-  return <div className={`bg-ink/[0.06] ${className}`} />;
+  return <div className={`rounded-md bg-ink/[0.07] ${className}`} />;
 }
 
 /** Marcadores que reservan el espacio del contenido para evitar saltos de diseño. */
@@ -20,7 +20,7 @@ export function CourseSkeleton() {
       </div>
       <div aria-hidden="true" className="mt-10 space-y-3">
         {[1, 2, 3].map((i) => (
-          <Bar key={i} className="h-20 w-full rounded-xl" />
+          <Bar key={i} className="h-20 w-full" />
         ))}
       </div>
     </div>
@@ -41,7 +41,7 @@ export function UnitSkeleton() {
         <Bar className="mt-8 h-5 w-full" />
         <Bar className="h-5 w-full" />
         <Bar className="h-5 w-5/6" />
-        <Bar className="h-40 w-full rounded-xl" />
+        <Bar className="h-40 w-full" />
       </div>
     </div>
   );
