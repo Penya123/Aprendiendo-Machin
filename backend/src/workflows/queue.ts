@@ -39,7 +39,8 @@ export function createLocalQueue(handler: JobHandler, { concurrency = 3, idPrefi
     try {
       await handler(job, { lastAttempt });
     } catch (error) {
-      console.error("Trabajo fallido", job, error);
+      // Solo el stack: los errores del AI SDK arrastran el prompt y la respuesta completos.
+      console.error("Trabajo fallido", job, error instanceof Error ? error.stack : error);
       if (!lastAttempt) pending.push({ job, attempt: attempt + 1 });
     }
   }

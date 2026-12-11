@@ -1,0 +1,109 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { CourseLevel, Plan } from "@deskathon/contracts";
+import { planFixture } from "@deskathon/contracts/fixtures";
+import { investigarLeccion, redactarLeccion, revisarLeccion } from "../agents";
+
+/** Agentes que usa el workflow. Las firmas son las del módulo backend/src/agents. */
+export interface Agents {
+  /** Debe devolver exactamente lessonCount unidades. */
+  planear(input: { topic: string; level: CourseLevel; lessonCount: number }): Promise<Plan>;
+  investigar: typeof investigarLeccion;
+  redactar: typeof redactarLeccion;
+  revisar: typeof revisarLeccion;
+}
+
+/** Búsqueda, redacción y revisión reales. */
+export function createRealAgents(): Agents {
+  if (!process.env.AI_GATEWAY_API_KEY?.trim()) {
+    throw new Error("AGENTS=real necesita AI_GATEWAY_API_KEY en backend/.env");
+  }
+  return {
+    // Provisional: backend/src/agents todavía no tiene una función para planear.
+    planear: createMockAgents().planear,
+    investigar: investigarLeccion,
+    redactar: redactarLeccion,
+    revisar: revisarLeccion,
+  };
+}
+
+/**
+ * Agentes simulados: no llaman a ningún modelo ni buscan en la web.
+ * Sirven para probar la API, la cola y la persistencia. No usarlos en la grabación.
+ */
+export function createMockAgents({ delayMs = 1200 } = {}): Agents {
+  return {
+    async planear({ topic, lessonCount }) {
+      await sleep(delayMs);
+      if (/puntero/i.test(topic) && lessonCount === planFixture.units.length) return planFixture;
+      return {
+        title: `Introducción a ${topic}`,
+        summary: `Minicurso simulado sobre ${topic}.`,
+        units: Array.from({ length: lessonCount }, (_, index) => ({
+          title: `Parte ${index + 1} de ${topic}`,
+          objective: `Explicar la parte ${index + 1} de ${topic}`,
+        })),
+      };
+    },
+
+    async investigar({ topic, title }) {
+      await sleep(delayMs);
+      const search = encodeURIComponent(topic);
+      return {
+        searchIds: ["simulada"],
+        sources: [
+          { name: "Wikipedia", url: `https://es.wikipedia.org/w/index.php?search=${search}` },
+          { name: "Wikilibros", url: `https://es.wikibooks.org/w/index.php?search=${search}` },
+        ].map(({ name, url }, index) => ({
+          id: randomUUID(),
+          ref: `S${index + 1}`,
+          title: `[Simulada] ${name}: ${topic}`,
+          url,
+          excerpts: [`[Texto simulado] Fragmento de ${name}.`],
+          query: `${topic} ${title}`,
+          retrievedAt: new Date().toISOString(),
+        })),
+      };
+    },
+
+    async redactar({ title, objective, sources }) {
+      await sleep(delayMs);
+      const refs = sources.map((source) => `[${source.ref}]`).join(" ");
+      return {
+        lessonMarkdown: `*Contenido simulado.*\n\n## ${title}\n\n${objective} ${refs}.\n`,
+        exampleMarkdown: `Ejemplo simulado de **${title}**.`,
+        exercise: {
+          prompt: `Con tus palabras: ${objective}.`,
+          hints: ["Relee la lección."],
+          solution: "Respuesta modelo simulada.",
+        },
+        citations: sources.map((source) => ({
+          sourceRef: source.ref,
+          claim: `Afirmación simulada respaldada por ${source.ref}.`,
+          excerpt: source.excerpts[0]!,
+        })),
+        questions: [
+          {
+            prompt: "Pregunta simulada: ¿cuál es el objetivo de esta lección?",
+            objective,
+            options: ["Ninguno", objective, "Memorizar fechas"],
+            correctOptionIndex: 1,
+            explanation: `El objetivo es: ${objective}.`,
+          },
+          {
+            prompt: "Pregunta simulada: ¿en qué se apoya la lección?",
+            objective: "Reconocer las fuentes de la lección",
+            options: ["En sus fuentes", "En nada"],
+            correctOptionIndex: 0,
+            explanation: "Cada afirmación cita una fuente.",
+          },
+        ],
+      };
+    },
+
+    async revisar() {
+      await sleep(delayMs);
+      return { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] };
+    },
+  };
+}
