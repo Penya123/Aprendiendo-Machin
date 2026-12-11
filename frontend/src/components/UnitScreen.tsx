@@ -36,7 +36,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
   const total = course?.units.length || course?.lessonCount;
   const prev = course?.units.find((u) => u.position === unit.position - 1);
   const next = course?.units.find((u) => u.position === unit.position + 1);
-  const readable = unit.status === "ready" || unit.status === "needs_review";
+  const readable = unit.status === "ready";
   const sourceRefs = unit.sources.map((s) => s.ref);
 
   function handleGraded(response: CreateQuizAttemptResponse) {

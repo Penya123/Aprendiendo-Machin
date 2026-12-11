@@ -4,8 +4,8 @@ import { STATUS_META } from "@/lib/status";
 import { ChevronRightIcon } from "./Icons";
 import { StatusBadge } from "./StatusBadge";
 
-/** Una lección se puede abrir en cuanto está lista (o lista con observaciones). */
-export const canOpenUnit = (unit: UnitSummary) => unit.status === "ready" || unit.status === "needs_review";
+/** Solo se abren las lecciones aprobadas por el Revisor; needs_review queda oculta. */
+export const canOpenUnit = (unit: UnitSummary) => unit.status === "ready";
 
 /** Índice como ruta: un número por lección unido por una línea, porque se estudian en orden. */
 export function CourseIndex({ courseId, units }: { courseId: string; units: UnitSummary[] }) {

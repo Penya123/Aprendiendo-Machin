@@ -87,7 +87,7 @@ test("un intento con un error se guarda y encola su práctica", async () => {
 });
 
 test("sin errores no se pide ninguna práctica, y se puede contestar solo una parte", async () => {
-  const { calls, submit } = setup({ status: "needs_review" });
+  const { calls, submit } = setup();
   const response = await submit({ answers: attemptRequestFixture.answers.slice(0, 1) });
   const body = createQuizAttemptResponseSchema.parse(await response.json());
   assert.deepEqual(body.score, { correct: 1, total: 1 });
@@ -136,5 +136,10 @@ test("los intentos no válidos se rechazan sin guardar nada", async () => {
   const notReady = await generating.submit(attemptRequestFixture);
   assert.equal(notReady.status, 409);
   assert.equal(await errorCode(notReady), "unit_not_ready");
-  assert.equal(calls.saved + generating.calls.saved, 0);
+  // Una lección que el Revisor no aprobó está oculta: su quiz tampoco se contesta.
+  const rejected = setup({ status: "needs_review" });
+  const hidden = await rejected.submit(attemptRequestFixture);
+  assert.equal(hidden.status, 409);
+  assert.equal(await errorCode(hidden), "unit_not_ready");
+  assert.equal(calls.saved + generating.calls.saved + rejected.calls.saved, 0);
 });
