@@ -34,7 +34,10 @@ export function citationProblems(lesson: Lesson, sources: ResearchedSource[]): R
 }
 
 export class LessonEvidenceError extends Error {
-  constructor(public readonly corrections: Review["corrections"]) {
+  constructor(
+    public readonly corrections: Review["corrections"],
+    public readonly lesson: Lesson,
+  ) {
     super(`La lección contiene citas inválidas: ${corrections.map((item) => item.issue).join(" ")}`);
     this.name = "LessonEvidenceError";
   }

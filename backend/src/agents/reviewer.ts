@@ -16,7 +16,9 @@ export async function revisarLeccion(
   const { output } = await generateText({
     ...agentSettings(options),
     instructions: reviewerInstructions,
-    prompt: JSON.stringify({ ...context, lesson, sources, citationProblems: problems }),
+    prompt: JSON.stringify({ ...context, lesson,
+      sources: sources.map(({ ref, title, url, excerpts }) => ({ ref, title, url, excerpts })),
+      citationProblems: problems }),
     output: Output.object({ schema: reviewSchema }),
   });
   const review = reviewSchema.parse(output);
