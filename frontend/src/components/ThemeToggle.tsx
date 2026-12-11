@@ -5,9 +5,8 @@ import { syncSchemeAcrossTabs, toggleScheme } from "@/lib/color-scheme";
 import { MoonIcon, SunIcon } from "./Icons";
 
 /**
- * Interruptor de dos estados: alterna entre el esquema del sistema y su opuesto.
- * Las dos acciones están en el HTML y el CSS (globals.css) muestra solo la disponible,
- * así el botón refleja el estado aunque cambie la preferencia del sistema y sin re-render.
+ * Interruptor claro/oscuro (claro por defecto). Las dos acciones están en el HTML y el CSS
+ * (globals.css) muestra solo la disponible según data-color-scheme, sin re-render.
  */
 export function ThemeToggle() {
   useEffect(syncSchemeAcrossTabs, []);
@@ -16,7 +15,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggleScheme}
-      className="inline-grid size-9 place-items-center rounded-md border border-line text-ink-muted hover:border-brand hover:text-brand"
+      className="inline-grid size-10 place-items-center border border-line-strong text-ink transition-colors hover:border-tinta hover:bg-tinta hover:text-tinta-ink"
     >
       <span className="theme-toggle__to-dark">
         <MoonIcon />

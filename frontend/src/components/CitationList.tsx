@@ -12,18 +12,18 @@ export function CitationList({ citations, sources }: { citations: Citation[]; so
       {items.map((citation) => {
         const source = byId.get(citation.sourceId)!;
         return (
-          <li key={citation.id} className="rounded-lg border border-line bg-surface p-4">
-            <p className="font-medium text-ink">{citation.claim}</p>
+          <li key={citation.id} className="hoja p-4 sm:p-5">
+            <p className="font-serif text-[1.1rem] leading-snug text-ink">{citation.claim}</p>
             {citation.excerpt && (
-              <blockquote className="mt-2 border-s-2 border-accent ps-3 font-serif text-sm text-ink-muted italic">
+              <blockquote className="mt-3 border-s-2 border-brand/60 ps-3 font-serif text-ink-muted italic">
                 «{citation.excerpt}»
               </blockquote>
             )}
-            <p className="mt-2 text-sm">
-              <span className="text-ink-muted">Respaldo: </span>
+            <p className="mt-3 text-sm">
+              <span className="rotulo me-2">Respaldo</span>
               <a
                 href={`#${sourceAnchorId(source.ref)}`}
-                className="font-medium text-brand underline underline-offset-2"
+                className="font-bold text-brand underline underline-offset-2"
               >
                 {source.ref} · {source.title}
               </a>

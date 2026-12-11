@@ -1,47 +1,31 @@
 /**
- * Preferencia de esquema de color (modo claro / oscuro).
+ * Tema de color: claro por defecto.
  *
- * Sin valor guardado, la app sigue al sistema (`color-scheme: light dark`). Al fijar un esquema se
- * guarda en localStorage y se refleja en `<html data-color-scheme="light|dark">`, que globals.css
- * traduce a `color-scheme`. Así light-dark() y la UI nativa siguen la preferencia (Modern Web Guidance).
+ * El modo oscuro se activa con el interruptor del encabezado: se guarda en localStorage y se
+ * refleja en `<html data-color-scheme="dark">`, que globals.css traduce a `color-scheme: dark`.
+ * Así light-dark() y la UI nativa cambian juntos. Sin valor guardado (o sin JS) la app es clara.
  */
-
-export type ColorScheme = "light" | "dark";
 
 export const COLOR_SCHEME_KEY = "color-scheme";
 export const COLOR_SCHEME_ATTR = "data-color-scheme";
 
-/** Script en línea para <head>: aplica la preferencia antes del primer pintado (sin destello). */
-export const colorSchemeInitScript = `try{var s=localStorage.getItem("${COLOR_SCHEME_KEY}");if(s==="light"||s==="dark")document.documentElement.setAttribute("${COLOR_SCHEME_ATTR}",s)}catch(e){}`;
+/** Script en línea para <head>: aplica el modo oscuro guardado antes del primer pintado (sin destello). */
+export const colorSchemeInitScript = `try{if(localStorage.getItem("${COLOR_SCHEME_KEY}")==="dark")document.documentElement.setAttribute("${COLOR_SCHEME_ATTR}","dark")}catch(e){}`;
 
-const isScheme = (value: unknown): value is ColorScheme => value === "light" || value === "dark";
+export const isDark = () => document.documentElement.getAttribute(COLOR_SCHEME_ATTR) === "dark";
 
-export const systemScheme = (): ColorScheme =>
-  window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-
-export const storedScheme = (): ColorScheme | null => {
-  const value = document.documentElement.getAttribute(COLOR_SCHEME_ATTR);
-  return isScheme(value) ? value : null;
-};
-
-export const renderedScheme = (): ColorScheme => storedScheme() ?? systemScheme();
-
-/** Aplica la preferencia en el documento; `null` vuelve a seguir al sistema. */
-export function applyScheme(scheme: ColorScheme | null) {
-  if (scheme) document.documentElement.setAttribute(COLOR_SCHEME_ATTR, scheme);
+/** Aplica el tema en el documento. El claro es el valor por defecto: no deja atributo. */
+export function applyDark(dark: boolean) {
+  if (dark) document.documentElement.setAttribute(COLOR_SCHEME_ATTR, "dark");
   else document.documentElement.removeAttribute(COLOR_SCHEME_ATTR);
 }
 
-/**
- * Cambia al esquema opuesto al que se ve ahora. Si coincide con el del sistema, borra la preferencia
- * (vuelve a "sistema") en lugar de fijarla; así nunca queda anclado sin querer.
- */
+/** Alterna entre claro y oscuro. Guarda solo el oscuro; volver al claro borra la preferencia. */
 export function toggleScheme() {
-  const target: ColorScheme = renderedScheme() === "dark" ? "light" : "dark";
-  const next = target === systemScheme() ? null : target;
-  applyScheme(next);
+  const dark = !isDark();
+  applyDark(dark);
   try {
-    if (next) localStorage.setItem(COLOR_SCHEME_KEY, next);
+    if (dark) localStorage.setItem(COLOR_SCHEME_KEY, "dark");
     else localStorage.removeItem(COLOR_SCHEME_KEY);
   } catch {
     // Sin almacenamiento: el cambio se aplica igual, solo que no persiste.
@@ -52,7 +36,7 @@ export function toggleScheme() {
 export function syncSchemeAcrossTabs() {
   const onStorage = (event: StorageEvent) => {
     if (event.key !== COLOR_SCHEME_KEY && event.key !== null) return;
-    applyScheme(isScheme(event.newValue) ? event.newValue : null);
+    applyDark(event.newValue === "dark");
   };
   window.addEventListener("storage", onStorage);
   return () => window.removeEventListener("storage", onStorage);

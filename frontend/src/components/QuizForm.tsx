@@ -68,12 +68,13 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
   return (
     <form ref={formRef} onSubmit={handleSubmit} aria-busy={pending || undefined}>
       {result && (
-        <div className="mb-6 rounded-xl border border-line bg-surface p-5">
-          <h3 ref={summaryRef} tabIndex={-1} className="font-serif text-lg font-semibold">
-            Resultado: {result.score.correct} de {result.score.total} correctas
+        <div className="hoja mb-6 p-5 shadow-lift">
+          <p className="rotulo">Resultado</p>
+          <h3 ref={summaryRef} tabIndex={-1} className="titular mt-2 text-[1.8rem]">
+            {result.score.correct} de {result.score.total} correctas
           </h3>
           {failedObjectives.length > 0 ? (
-            <div className="mt-3 flex items-start gap-3 rounded-lg bg-accent-soft p-3">
+            <div className="mt-4 flex items-start gap-3 border-s-2 border-accent bg-accent-soft p-3">
               <TargetIcon className="mt-0.5 shrink-0 text-accent" />
               <div className="text-sm">
                 <p className="text-ink">
@@ -85,7 +86,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
                 </p>
                 <a
                   href="#refuerzo"
-                  className="mt-2 inline-flex items-center gap-1.5 font-semibold text-brand underline underline-offset-2"
+                  className="btn btn-sm btn-tinta mt-3"
                 >
                   Ir a la práctica de refuerzo
                   <ArrowRightIcon />
@@ -106,12 +107,12 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           const errorId = `${baseId}-q${qi}-error`;
           const questionResult = resultsById.get(question.id);
           return (
-            <fieldset key={question.id} className="rounded-xl border border-line bg-surface p-5">
+            <fieldset key={question.id} className="hoja p-5 sm:p-6">
               <legend className="float-left mb-3 w-full">
-                <span className="block text-xs font-semibold tracking-wide text-ink-muted uppercase">
+                <span className="rotulo block">
                   Pregunta {qi + 1} de {questions.length}
                 </span>
-                <span className="mt-1 block font-serif text-lg leading-snug text-ink">
+                <span className="mt-2 block font-serif text-[1.3rem] leading-snug tracking-[-0.01em] text-ink">
                   <InlineMarkdown sourceRefs={sourceRefs}>{question.prompt}</InlineMarkdown>
                 </span>
               </legend>
@@ -125,11 +126,11 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
                     ? "border-success bg-success-soft"
                     : isWrongPick
                       ? "border-danger bg-danger-soft"
-                      : "border-line has-checked:border-brand has-checked:bg-brand-soft hover:border-line-strong";
+                      : "border-line has-checked:border-ink has-checked:bg-ink/[0.05] hover:border-line-strong";
                   return (
                     <label
                       key={option.id}
-                      className={`flex items-start gap-3 rounded-lg border p-3 ${graded ? "" : "cursor-pointer"} ${tone}`}
+                      className={`flex items-start gap-3 border p-3 transition-colors ${graded ? "" : "cursor-pointer"} ${tone}`}
                     >
                       <input
                         type="radio"
@@ -168,8 +169,8 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
               </p>
 
               {questionResult && (
-                <p className="mt-3 rounded-lg bg-surface-muted p-3 text-sm text-ink">
-                  <span className="font-semibold">{questionResult.isCorrect ? "Bien: " : "Explicación: "}</span>
+                <p className="mt-4 border-s-2 border-line-strong bg-surface-muted p-3 font-serif text-[1.02rem] text-ink">
+                  <span className="rotulo me-2 text-ink">{questionResult.isCorrect ? "Bien" : "Explicación"}</span>
                   <InlineMarkdown sourceRefs={sourceRefs}>{questionResult.explanation}</InlineMarkdown>
                 </p>
               )}
@@ -179,7 +180,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
       </div>
 
       {submitError && (
-        <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+        <p role="alert" className="mt-4 flex items-start gap-2 border-s-2 border-danger bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertIcon className="mt-0.5 shrink-0" />
           {submitError}
         </p>
@@ -190,7 +191,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           <button
             type="button"
             onClick={retry}
-            className="rounded-lg border border-line-strong px-5 py-2.5 font-semibold text-ink hover:border-brand hover:text-brand"
+            className="btn btn-line"
           >
             Intentar de nuevo
           </button>
@@ -198,7 +199,7 @@ export function QuizForm({ unitId, questions, latestResult, sourceRefs = [], onG
           <button
             type="submit"
             disabled={pending}
-            className="inline-flex items-center gap-2 rounded-lg border border-transparent bg-brand px-5 py-2.5 font-semibold text-brand-ink hover:bg-brand-hover disabled:cursor-progress"
+            className="btn btn-tinta"
           >
             {pending && <Spinner label="Calificando" />}
             {pending ? "Calificando…" : "Enviar respuestas"}

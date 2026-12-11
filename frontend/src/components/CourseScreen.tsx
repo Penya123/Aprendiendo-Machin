@@ -38,7 +38,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
         {announcement}
       </p>
 
-      <nav aria-label="Ruta de navegación" className="text-sm text-ink-muted">
+      <nav aria-label="Ruta de navegación" className="rotulo">
         <Link href="/" className="hover:text-brand hover:underline">
           Inicio
         </Link>
@@ -46,26 +46,28 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
         <span aria-current="page">Curso</span>
       </nav>
 
-      <header className="mt-4 max-w-3xl">
-        <p className="text-sm font-medium tracking-wide text-accent uppercase">
-          Minicurso · {LEVEL_LABEL[course.level]} · {course.lessonCount} lecciones
+      <header className="mt-8 max-w-4xl">
+        <p className="rotulo text-accent">
+          Minicurso
+          <span className="rombo" aria-hidden="true" />
+          {LEVEL_LABEL[course.level]}
+          <span className="rombo" aria-hidden="true" />
+          {course.lessonCount} lecciones
         </p>
-        <h1 className="mt-2 font-serif text-[clamp(1.85rem,1.3rem+2vw,2.75rem)] leading-tight font-semibold">
-          {course.title ?? course.topic}
-        </h1>
+        <h1 className="titular mt-4 text-[clamp(2.3rem,1.5rem+3vw,4rem)]">{course.title ?? course.topic}</h1>
         {course.summary ? (
-          <p className="mt-3 text-lg text-ink-muted">{course.summary}</p>
+          <p className="mt-5 max-w-[38em] font-serif text-[1.2rem] leading-snug text-ink-muted">{course.summary}</p>
         ) : (
-          <p className="mt-3 text-lg text-ink-muted">
+          <p className="mt-5 max-w-[38em] font-serif text-[1.2rem] leading-snug text-ink-muted">
             Tema: <span className="text-ink">«{course.topic}»</span>. Los agentes están armando el plan del curso.
           </p>
         )}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-4">
           <StatusBadge status={course.status} label={`Curso ${COURSE_STATUS_LABEL[course.status].toLowerCase()}`} />
           {firstOpen && (
             <Link
               href={`/courses/${course.id}/units/${firstOpen.id}`}
-              className="inline-flex items-center gap-2 rounded-lg border border-transparent bg-brand px-4 py-2 font-semibold text-brand-ink hover:bg-brand-hover"
+              className="btn btn-tinta"
             >
               Empezar lección {firstOpen.position}
               <ArrowRightIcon />
@@ -75,7 +77,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
       </header>
 
       {course.status === "failed" && (
-        <div role="alert" className="mt-6 flex items-start gap-2 rounded-xl bg-danger-soft p-4 text-danger">
+        <div role="alert" className="mt-8 flex items-start gap-2 border-s-2 border-danger bg-danger-soft p-4 text-danger">
           <AlertIcon className="mt-1 shrink-0" />
           <div>
             <p className="font-semibold">No se pudo generar el curso.</p>
@@ -87,23 +89,27 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
         </div>
       )}
       {course.status === "partial" && (
-        <p className="mt-6 flex items-start gap-2 rounded-xl bg-warning-soft p-4 text-sm text-warning">
+        <p className="mt-8 flex items-start gap-2 border-s-2 border-warning bg-warning-soft p-4 text-sm text-warning">
           <AlertIcon className="mt-0.5 shrink-0" />
           Algunas lecciones quedaron pendientes de revisión. Puedes estudiar las que están listas.
         </p>
       )}
 
-      <div className="mt-8 @container">
-        <div className="grid gap-8 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-12 @container">
+        <div className="grid gap-10 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
           <section aria-labelledby="index-heading">
-            <h2 id="index-heading" className="font-serif text-xl font-semibold">
-              Índice
-            </h2>
-            <div className="mt-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="index-heading" className="titular text-[2rem]">
+                Índice
+              </h2>
+              {course.units.length > 0 && <p className="rotulo">{course.units.length} lecciones</p>}
+            </div>
+            <hr className="regla mt-3" />
+            <div className="mt-5">
               {course.units.length > 0 ? (
                 <CourseIndex courseId={course.id} units={course.units} />
               ) : (
-                <p className="rounded-xl border border-dashed border-line bg-surface/60 p-6 text-ink-muted">
+                <p className="border border-dashed border-line-strong bg-surface/60 p-6 font-serif text-lg text-ink-muted">
                   El índice aparecerá aquí en cuanto el Diseñador lo guarde.
                 </p>
               )}

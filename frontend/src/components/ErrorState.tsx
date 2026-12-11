@@ -5,12 +5,13 @@ import { AlertIcon } from "./Icons";
 export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => void }) {
   const notFound = error instanceof ApiError && error.status === 404;
   return (
-    <div role="alert" className="rounded-xl border border-line bg-surface p-6">
-      <p className="flex items-center gap-2 font-serif text-lg font-semibold text-danger">
+    <div role="alert" className="hoja border-s-2 border-s-danger p-6">
+      <p className="rotulo text-danger">{notFound ? "Error 404" : "Error"}</p>
+      <p className="titular mt-2 flex items-center gap-2 text-2xl text-ink">
         <AlertIcon />
         {notFound ? "No encontramos este contenido" : "Algo salió mal"}
       </p>
-      <p className="mt-2 text-ink-muted">
+      <p className="mt-2 font-serif text-[1.05rem] text-ink-muted">
         {notFound
           ? "Puede que el enlace sea de otra sesión o que el curso se haya eliminado."
           : error.message || "No se pudo cargar la información."}
@@ -20,12 +21,12 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
           <button
             type="button"
             onClick={onRetry}
-            className="rounded-lg border border-transparent bg-brand px-4 py-2 font-semibold text-brand-ink hover:bg-brand-hover"
+            className="btn btn-sm btn-tinta"
           >
             Reintentar
           </button>
         )}
-        <Link href="/" className="rounded-lg border border-line px-4 py-2 font-semibold text-ink hover:border-brand">
+        <Link href="/" className="btn btn-sm btn-line">
           Volver al inicio
         </Link>
       </div>

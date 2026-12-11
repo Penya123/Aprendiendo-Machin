@@ -42,14 +42,15 @@ export function TopicForm() {
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="w-full" aria-busy={pending || undefined}>
-      <label htmlFor={inputId} className="block font-serif text-lg font-semibold text-ink">
+      <p className="rotulo">Nuevo minicurso</p>
+      <label htmlFor={inputId} className="titular mt-2 block text-[1.9rem] text-ink">
         ¿Qué quieres aprender?
       </label>
-      <p id={hintId} className="mt-1 text-sm text-ink-muted">
+      <p id={hintId} className="mt-2 font-serif text-[1.02rem] leading-snug text-ink-muted">
         Escribe un tema. Prepararemos un minicurso de tres lecciones para principiantes, con fuentes, ejercicios y quiz.
       </p>
 
-      <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+      <div className="mt-5 flex flex-col gap-3">
         <div className="flex-1">
           <input
             ref={inputRef}
@@ -68,7 +69,7 @@ export function TopicForm() {
             onChange={(e) => setTopic(e.target.value)}
             data-error={errorId}
             aria-describedby={hintId}
-            className="field-input w-full rounded-lg border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-ink-muted/80"
+            className="field-input min-h-12 w-full border border-line-strong bg-paper/40 px-4 font-serif text-lg text-ink placeholder:text-ink-muted/80 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink"
           />
           <p id={errorId} className="error-msg mt-2 items-center gap-1.5 text-sm text-danger">
             <AlertIcon role="img" aria-label="Error" aria-hidden={false} />
@@ -77,7 +78,7 @@ export function TopicForm() {
         </div>
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-transparent bg-brand px-5 py-3 font-semibold text-brand-ink transition-colors hover:bg-brand-hover disabled:cursor-progress sm:self-auto"
+          className="btn btn-tinta w-full"
           disabled={pending}
         >
           {pending ? (
@@ -95,15 +96,15 @@ export function TopicForm() {
       </div>
 
       {submitError && (
-        <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+        <p role="alert" className="mt-3 flex items-start gap-2 border-s-2 border-danger bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertIcon className="mt-0.5 shrink-0" />
           <span>{submitError}</span>
         </p>
       )}
 
       <div className="mt-5">
-        <p className="text-sm text-ink-muted" id={`${id}-suggestions`}>
-          Prueba con:
+        <p className="rotulo" id={`${id}-suggestions`}>
+          Prueba con
         </p>
         <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby={`${id}-suggestions`}>
           {SUGGESTIONS.map((suggestion) => (
@@ -114,7 +115,7 @@ export function TopicForm() {
                   setTopic(suggestion);
                   inputRef.current?.focus();
                 }}
-                className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink transition-colors hover:border-brand hover:text-brand"
+                className="chip"
               >
                 {suggestion}
               </button>
