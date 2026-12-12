@@ -8,7 +8,7 @@ const MAX_TRANSIENT_RETRIES = 1;
 const BACKOFF_MS = 2_000;
 
 interface WaitingAttempt {
-  start: () => void;
+  start: (startedAt: number) => void;
 }
 
 interface ModelQueue {
@@ -72,13 +72,13 @@ export class ModelRequestLimiter {
   private readonly models = new Map<string, ModelQueue>();
 
   /** Cada reintento entra al final de la misma FIFO y consume un nuevo cupo al empezar. */
-  async run<T>(modelId: string, attempt: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  async run<T>(modelId: string, attempt: (startedAt: number) => Promise<T>, signal?: AbortSignal): Promise<T> {
     for (let retry = 0; ; retry += 1) {
       signal?.throwIfAborted();
       try {
-        return await this.enqueue(modelId, async () => {
+        return await this.enqueue(modelId, async startedAt => {
           try {
-            return await attempt();
+            return await attempt(startedAt);
           } catch (error) {
             const { rateLimited, retryAfter } = failureDetails(error);
             if (rateLimited) {
@@ -114,7 +114,7 @@ export class ModelRequestLimiter {
     this.drain(state);
   }
 
-  private enqueue<T>(modelId: string, attempt: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  private enqueue<T>(modelId: string, attempt: (startedAt: number) => Promise<T>, signal?: AbortSignal): Promise<T> {
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(signal.reason);
       const state = this.state(modelId);
@@ -127,10 +127,10 @@ export class ModelRequestLimiter {
         this.drain(state);
       };
       // El timer puede pertenecer a otro curso; preservar su contexto de logs/telemetría.
-      const entry: WaitingAttempt = { start: AsyncResource.bind(() => {
+      const entry: WaitingAttempt = { start: AsyncResource.bind((startedAt: number) => {
         signal?.removeEventListener("abort", onAbort);
         // Invocar ahora: el registro coincide con el inicio real, sin esperar otros resultados.
-        try { void attempt().then(resolve, reject); } catch (error) { reject(error); }
+        try { void attempt(startedAt).then(resolve, reject); } catch (error) { reject(error); }
       }, "AIModelAttempt") };
       signal?.addEventListener("abort", onAbort, { once: true });
       state.waiting.push(entry);
@@ -148,8 +148,9 @@ export class ModelRequestLimiter {
     while (state.waiting.length > 0 && state.starts.length < REQUESTS_PER_WINDOW
       && now >= state.blockedUntil) {
       const next = state.waiting.shift()!;
-      state.starts.push(Date.now());
-      next.start();
+      const startedAt = Date.now();
+      state.starts.push(startedAt);
+      next.start(startedAt);
     }
     if (state.waiting.length === 0) return;
     const nextSlot = state.starts.length >= REQUESTS_PER_WINDOW ? state.starts[0]! + WINDOW_MS : now;

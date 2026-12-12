@@ -15,7 +15,10 @@ test("12 llamadas FIFO: cinco empiezan juntas, cinco a los 60 s y dos a los 120 
   clock(t);
   const limiter = new ModelRequestLimiter();
   const starts: [number, number][] = [];
-  const calls = Array.from({ length: 12 }, (_, i) => limiter.run("modelo", async () => { starts.push([i, Date.now()]); }));
+  const calls = Array.from({ length: 12 }, (_, i) => limiter.run("modelo", async startedAt => {
+    assert.equal(startedAt, Date.now());
+    starts.push([i, startedAt]);
+  }));
   assert.deepEqual(starts, Array.from({ length: 5 }, (_, i) => [i, 0]));
   await advance(t, 59_999);
   assert.equal(starts.length, 5);

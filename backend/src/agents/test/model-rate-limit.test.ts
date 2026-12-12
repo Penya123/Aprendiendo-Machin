@@ -21,7 +21,7 @@ test("generateText atraviesa la FIFO en cada intento, con la cabecera del error 
   process.env.AI_GATEWAY_API_KEY = "credencial-sintética-sin-acceso";
   const limiter = new ModelRequestLimiter();
   const models: string[] = [];
-  t.mock.method(gatewayRequestLimiter, "run", (id: string, attempt: () => Promise<unknown>, signal?: AbortSignal) => {
+  t.mock.method(gatewayRequestLimiter, "run", (id: string, attempt: (startedAt: number) => Promise<unknown>, signal?: AbortSignal) => {
     models.push(id);
     return limiter.run(id, attempt, signal);
   });
