@@ -34,7 +34,7 @@ export async function exportDeskaCourse(
         sources: unit.sources.map(({ ref, title, url }) => ({ ref, title, url })),
         citations: unit.citations.map(({ sourceId, claim, excerpt }) => {
           const ref = refs.get(sourceId);
-          if (!ref) throw new DeskaExportError(`Falta la fuente de una cita en la lección ${position}.`);
+          if (!ref) throw new DeskaExportError(`Falta la fuente de una cita en «${title}».`);
           return { ref, claim, excerpt };
         }),
       };

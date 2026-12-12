@@ -76,12 +76,12 @@ function prose(markdown, refs) {
 }
 
 export function renderLesson(article, course, lesson) {
-  const { position, title, objective, lessonMarkdown, exampleMarkdown, exercise, sources, citations } = lesson;
+  const { title, objective, lessonMarkdown, exampleMarkdown, exercise, sources, citations } = lesson;
   const refs = new Set(sources.map((source) => source.ref));
   const heading = element("div", "", "heading");
   const back = element("button", "Volver al índice");
   back.onclick = () => document.getElementById("index").focus();
-  heading.append(element("span", course.callNumber + "." + position + " · Lección " + position, "number"), back);
+  heading.append(element("span", course.callNumber + " · Lectura", "number"), back);
   const name = element("h2", title);
   name.id = "lesson-title";
   article.replaceChildren(

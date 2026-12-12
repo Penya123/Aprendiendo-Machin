@@ -28,8 +28,7 @@ function show(state) {
   for (const lesson of course.lessons) {
     const item = element("li");
     const button = element("button");
-    const label = course.callNumber + "." + lesson.position;
-    button.append(element("span", label, "number"), element("span", lesson.title));
+    button.append(element("span", lesson.title));
     if (lesson.position === position) {
       button.setAttribute("aria-current", "page");
       renderLesson(article, course, lesson);
@@ -67,7 +66,7 @@ async function select(position, agent = false) {
     }
     await save(state.course, position);
     if (deska.place !== "connector") {
-      if (agent) notice.textContent = "Lección " + position + " abierta mediante MCP.";
+      if (agent) notice.textContent = "Lectura abierta mediante MCP.";
       else article.focus({ preventScroll: true });
       article.scrollIntoView({ block: "start" });
     }
