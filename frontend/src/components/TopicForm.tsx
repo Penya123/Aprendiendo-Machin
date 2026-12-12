@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api-client";
 import type { CourseLevel } from "@/lib/contracts";
 import { LEVEL_LABEL } from "@/lib/status";
@@ -25,6 +25,24 @@ export function TopicForm() {
   const errorId = `${id}-topic-error`;
   const hintId = `${id}-topic-hint`;
 
+  // Next oculta la portada al navegar en vez de desmontarla (cacheComponents) y conserva su estado.
+  // Al ocultarse tras crear un curso, la ficha vuelve a quedar en blanco para el siguiente.
+  const visible = useRef(false);
+  const created = useRef(false);
+  useLayoutEffect(() => {
+    visible.current = true;
+    return () => {
+      visible.current = false;
+      if (created.current) reset();
+    };
+  }, []);
+
+  function reset() {
+    created.current = false;
+    setPending(false);
+    setTopic("");
+  }
+
   useUserInvalidSync(formRef);
   const today = useToday();
 
@@ -37,6 +55,9 @@ export function TopicForm() {
     try {
       const { courseId } = await api.createCourse(value, level);
       rememberCourse({ id: courseId, topic: value });
+      // Si ya se fue a otra página, no lo sacamos de ahí: el curso queda en «Tus cursos».
+      if (!visible.current) return reset();
+      created.current = true;
       router.push(`/courses/${courseId}`, { transitionTypes: ["nav-forward"] });
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "No se pudo crear el curso.");

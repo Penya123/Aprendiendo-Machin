@@ -49,18 +49,14 @@ export function CourseView({ course }: { course: CourseResponse }) {
           <div className="mx-auto mt-5 h-3.5 w-28 rounded-b-full border-2 border-t-0 border-cajon-ink-muted/50" />
         </div>
       </header>
-      {(first || generating) && <div className="mt-12 @container">
-        <div className={`grid gap-10 ${generating ? "@4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:gap-12" : ""}`}>
-          <section aria-labelledby="index-heading">
-            <h2 id="index-heading" className="heading text-2xl">Fichas del curso</h2>
-            <div className="mt-4">
-              {first ? <CourseIndex courseId={course.id} topic={course.topic} units={course.units} />
-                : <p className="rounded-lg border-2 border-dashed border-line-strong p-6 text-ink-muted">Las fichas aparecerán aquí en cuanto estén listas.</p>}
-            </div>
-          </section>
-          {generating && <aside className="@4xl:sticky @4xl:top-24 @4xl:self-start"><GenerationProgress course={course} /></aside>}
+      {(first || generating) && <section aria-labelledby="index-heading" className="mt-12">
+        <h2 id="index-heading" className="heading text-2xl">Fichas del curso</h2>
+        <div className="mt-4">
+          {first ? <CourseIndex courseId={course.id} topic={course.topic} units={course.units} />
+            : <p className="rounded-lg border-2 border-dashed border-line-strong p-6 text-ink-muted">Las fichas aparecerán aquí en cuanto estén listas.</p>}
         </div>
-      </div>}
+      </section>}
+      {generating && <GenerationProgress course={course} />}
     </>
   );
 }

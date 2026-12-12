@@ -1,35 +1,32 @@
-import type { CourseResponse, WorkflowAgent } from "@/lib/contracts";
+"use client";
+
+import { useLayoutEffect } from "react";
+import type { CourseResponse } from "@/lib/contracts";
 import { ACTIVITY_LABEL } from "@/lib/course-view";
-import { AGENT_LABEL } from "@/lib/status";
-import { CogIcon, PenIcon, SearchIcon, ShieldIcon } from "./Icons";
 
-const AGENT_ICON: Record<WorkflowAgent, typeof SearchIcon> = {
-  designer: PenIcon, researcher: SearchIcon, reviewer: ShieldIcon, system: CogIcon,
-};
-const timeFormat = new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit" });
-
+/**
+ * Barra de carga al pie de la ventana mientras se prepara el curso. Dice en una frase qué está
+ * pasando, sin agentes, horas ni pasos internos. No hay porcentaje: no se conoce de antemano.
+ */
 export function GenerationProgress({ course }: { course: CourseResponse }) {
-  const events = course.events.slice(-8);
-  const label = course.initialLessonCount === null ? "Preparando el plan del curso"
-    : ACTIVITY_LABEL[events.at(-1)?.step ?? "research"];
-  return <section aria-labelledby="progress-heading" className="ficha overflow-hidden">
-    <div className="ficha-cabecera px-5 pt-4 pb-3">
-      <h2 id="progress-heading" className="heading text-xl">Preparando tu curso</h2>
-      <label htmlFor="course-progress" className="dato mt-2 block text-ink-muted">{label}</label>
-      <progress id="course-progress" className="progress-bar mt-2" />
+  const label = ACTIVITY_LABEL[course.events.at(-1)?.step ?? "plan"];
+
+  // Reserva sitio bajo el pie de página. Un atributo y no :has(): Next conserva en el DOM las
+  // páginas ocultas, y esta barra seguiría contando desde otra pantalla.
+  useLayoutEffect(() => {
+    document.body.dataset.cargando = "";
+    return () => {
+      delete document.body.dataset.cargando;
+    };
+  }, []);
+
+  return <section aria-label="Preparando tu curso" className="barra-carga">
+    <progress id="course-progress" aria-labelledby="course-progress-label" className="progress-bar" />
+    <div className="mx-auto flex w-full max-w-6xl flex-wrap items-baseline justify-between gap-x-6 px-4 py-3 sm:px-6">
+      <p id="course-progress-label" className="font-bold text-ink">
+        <span key={label} className="barra-carga-texto">{label}…</span>
+      </p>
+      <p className="text-sm text-ink-muted">Puedes salir: tu curso se seguirá preparando.</p>
     </div>
-    {events.length > 0 && <div className="px-5 pt-3 pb-4">
-      <h3 className="text-sm font-bold text-ink">Tarjeta de actividad</h3>
-      <ol className="mt-1">{events.map(event => {
-        const Icon = AGENT_ICON[event.agent];
-        return <li key={event.id} className="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)] items-start gap-x-2 border-b border-renglon py-2 text-sm last:border-b-0">
-          <time dateTime={event.createdAt} className="dato pt-px text-xs text-sello">{timeFormat.format(new Date(event.createdAt))}</time>
-          <span className="pt-0.5 text-ink-muted"><Icon /></span>
-          <span className="min-w-0"><span className="font-bold text-ink">{AGENT_LABEL[event.agent]}:</span>{" "}
-            <span className="text-ink-muted">{ACTIVITY_LABEL[event.step]}</span>
-          </span>
-        </li>;
-      })}</ol>
-    </div>}
   </section>;
 }

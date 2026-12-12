@@ -293,7 +293,7 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 
 **Estilo visual** (frontend; reutilizarlo también en `deska-panel/` para que el bono se vea igual)
 
-- «Fichero de biblioteca», en toda la app (portada incluida): cada curso es un **cajón** azul tinta (`.cajon`), cada lección una **ficha** blanca (`.ficha`) con su número de clasificación (`lib/call-number.ts`: «Punteros en C» → `PC`, sin números de lección visibles) y la **raya roja** de cabecera (`.ficha-cabecera`); cada fuente es una ficha bibliográfica y la actividad de los agentes una tarjeta de préstamo con la hora de cada acción.
+- «Fichero de biblioteca», en toda la app (portada incluida): cada curso es un **cajón** azul tinta (`.cajon`), cada lección una **ficha** blanca (`.ficha`) con su número de clasificación (`lib/call-number.ts`: «Punteros en C» → `PC`, sin números de lección visibles) y la **raya roja** de cabecera (`.ficha-cabecera`); cada fuente es una ficha bibliográfica. La preparación del curso se ve en una **barra de carga** al pie de la ventana (`GenerationProgress`, `.barra-carga`): una frase sencilla tomada del último evento (`ACTIVITY_LABEL`), sin agentes, horas ni porcentaje.
 - Colores en `frontend/src/app/globals.css` con `light-dark()`: suelo gris acero (`--paper`), fichas (`--surface`), tinta (`--ink`), cajón (`--cajon`), renglones azules (`--renglon`) y **rojo de sello** (`--sello`), el único color de acción: botones (`.btn-sello`), enlaces (`.link`), foco, marcas `[S1]` y borde de la práctica de refuerzo.
 - Fuentes con `next/font`: **Literata** (lecciones y titulares, `.heading`), **Atkinson Hyperlegible Next** (interfaz), **Courier Prime** solo para datos de ficha (`.dato`: clasificación, fechas, horas, refs) y **Atkinson Hyperlegible Mono** para el código.
 - Los estados son **sellos de goma** (`.sello`, en `StatusBadge`): lo terminado va entintado y lo pendiente en **lápiz** punteado (`.lapiz`). Siempre con texto, nunca solo color. Las mayúsculas solo existen dentro del sello.
@@ -308,7 +308,8 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 **Decisiones que afectan a todos**
 
 - **Los cursos se crean solo con `POST /api/courses`**, que también los encola. La migración `0002` impide crearlos desde el navegador.
-- `GET /api/courses/:courseId` incluye `events` para mostrar la actividad real de los agentes.
+- `GET /api/courses/:courseId` incluye `events`: la barra de carga traduce el último a una frase sencilla.
+- **Estado al navegar:** con `cacheComponents`, Next oculta la página anterior en vez de desmontarla y conserva su estado de React. Lo temporal (`pending`, menús, diálogos) se reinicia en la limpieza de un `useLayoutEffect`, como en `TopicForm`; si no, reaparece al volver.
 - `GET /api/units/:unitId` incluye `latestResult` para conservar el resultado del quiz al recargar.
 - Se puede contestar todo el quiz o solo algunas preguntas. Cada objetivo fallado genera su propia práctica, así que `reinforcements` es una lista.
 - `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
@@ -318,7 +319,7 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 - Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección, igual que un rechazo del Revisor.
 - **Solo se publican las lecciones aprobadas por el Revisor.** Las fichas y enlaces del índice solo aparecen si `status === "ready"`; una lección en `needs_review` queda oculta; la API no devuelve su contenido y su quiz responde `409 unit_not_ready`. La regla está en `isReadable` (`backend/src/db/repositories/units.ts`) y `canOpenUnit` (`frontend/src/components/CourseIndex.tsx`).
 - **Índice adaptativo:** `lessonCount` es `null` antes del plan y después coincide con `units.length`; `initialLessonCount` conserva el tamaño original aunque una fusión reduzca el índice. `save_course_plan` (migración `0003`) guarda metadatos y unidades en una transacción; el primer índice gana y se conserva al reintentar. La cola local deduplica trabajos pendientes o en curso.
-- **Estudiar mientras se genera:** las fichas aprobadas aparecen por sondeo y el botón «Empezar» abre la primera disponible. La actividad es general y no hay numeración ni contadores basados en el índice.
+- **Estudiar mientras se genera:** las fichas aprobadas aparecen por sondeo y el botón «Empezar» abre la primera disponible. La barra de carga es general y no hay numeración ni contadores basados en el índice.
 - **Generación secuencial:** una anterior `ready` o `failed` permite avanzar; cualquier anterior pendiente bloquea. `advanceCourse` encola la primera no terminal. Agotar el rescate falla solo esa unidad y la siguiente se intenta por separado, también tras un reinicio.
 - **Refuerzo:** hay una sola práctica por alumno, unidad y objetivo. Repetir el mismo error devuelve la que ya existe; solo se vuelve a generar si quedó en `failed`. El Revisor tiene una ronda de corrección y no se buscan fuentes nuevas.
 - Si la lección está en `needs_review`, su práctica también queda en `needs_review` aunque el Revisor la apruebe, porque se revisa contra esa lección.

@@ -9,10 +9,10 @@ export function lessonNeighbors(units: UnitSummary[], unitId: string) {
   return index < 0 ? { prev: undefined, next: undefined } : { prev: ready[index - 1], next: ready[index + 1] };
 }
 
-/** Nunca renderizar mensajes de diagnóstico del servidor en la actividad del alumno. */
+/** Nunca renderizar mensajes de diagnóstico del servidor en la barra de carga: solo frases para cualquier persona. */
 export const ACTIVITY_LABEL: Record<WorkflowStep, string> = {
-  plan: "Preparando el plan del curso", research: "Buscando fuentes", draft: "Redactando contenido",
-  review: "Revisando contenido", save: "Guardando contenido", retry: "Preparando contenido",
+  plan: "Organizando tu curso", research: "Reuniendo información", draft: "Escribiendo las lecciones",
+  review: "Revisando que todo esté bien", save: "Guardando lo que ya está listo", retry: "Preparando contenido",
   error: "Preparando contenido", grade: "Revisando tus respuestas", reinforce: "Preparando una práctica",
 };
 

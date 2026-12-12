@@ -1,4 +1,4 @@
-import type { CourseLevel, CourseStatus, UnitStatus, WorkflowAgent } from "./contracts";
+import type { CourseLevel, CourseStatus, UnitStatus } from "./contracts";
 
 export type AnyStatus = CourseStatus | UnitStatus;
 
@@ -25,13 +25,6 @@ export const LEVEL_LABEL: Record<CourseLevel, string> = {
   beginner: "Principiante",
   intermediate: "Intermedio",
   advanced: "Avanzado",
-};
-
-export const AGENT_LABEL: Record<WorkflowAgent, string> = {
-  designer: "Diseñador",
-  researcher: "Investigador",
-  reviewer: "Revisor",
-  system: "Sistema",
 };
 
 export const isInProgress = (status: AnyStatus) => status === "queued" || status === "generating";

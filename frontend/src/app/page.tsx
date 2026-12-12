@@ -76,7 +76,7 @@ export default function HomePage() {
               De un tema a un curso, en cuatro sellos
             </h2>
             <p className="mt-4 max-w-[46ch] text-lg text-ink-muted">
-              Tres agentes trabajan a la vista y cada paso queda anotado en tu curso, con su hora.
+              Tres agentes preparan tu curso: uno investiga, otro escribe y otro revisa cada lección antes de dártela.
             </p>
             <ol className="mt-8 space-y-5">
               {STEPS.map((step, i) => (
