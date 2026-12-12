@@ -164,7 +164,7 @@ backend/                          # BACKEND · API + worker en AWS
       supabase/admin.ts           # cliente con SUPABASE_SECRET_KEY
       repositories/               # courses.ts, units.ts, attempts.ts, reinforcements.ts, events.ts
 e2e/                              # EVALUACIÓN, Playwright del recorrido (contra las URLs desplegadas o locales)
-deska-panel/                      # bono, después: panel.json + HTML/JS
+deska-panel/                      # lector local, ejemplo, acciones MCP y capturas del Marketplace
 ```
 
 La pieza clave es `packages/contracts/`. Backend la sube en los primeros 30 minutos con los fixtures, y Frontend y Evaluación arrancan contra esos ejemplos sin esperar a los agentes. `SUPABASE_SECRET_KEY` y `AI_GATEWAY_API_KEY` solo existen en el backend; el frontend no tiene ninguna clave secreta y nunca importa código de `backend/`.
@@ -262,7 +262,7 @@ Para retomar desde otro chat, deja en el PR o en el hilo del equipo **rama y úl
 
 Resultado terminado **30**, trabajo real de los agentes **25**, facilidad para el consumidor **20**, originalidad **15**, video y descripción **10**. La parte distintiva de la demo es el refuerzo que aparece dentro del curso a partir del error de un alumno. La entrega oficial pide repo público, video de hasta **2 minutos** visible sin cuenta y una descripción. El video y el código son los materiales que revisa el jurado. [Rúbrica y reglas oficiales](https://deskathon.deska.dev/en-vivo)
 
-**Bono Deska, después del recorrido principal.** Hasta **7 puntos** por el panel y **3 adicionales** por acciones para otros agentes. El panel puede importar un JSON de un curso exportado desde la web, mostrar las lecciones y ofrecer `consultarLeccion` sobre el contenido local. Deska exige que los paneles con permiso `agent` operen sin acceso a hosts externos. Para la entrega, mostrar el panel en el video y documentar la instalación en el README. [Reglas del bono](https://deskathon.deska.dev/en-vivo) · [Acciones y permisos del panel](https://www.deska.dev/docs/panel-mcp)
+**Bono Deska.** Hasta **7 puntos** por el panel y **3 adicionales** por acciones para otros agentes. El índice permite exportar las fichas `ready` con su numeración original. El tipo `DeskaCourse` vive en `packages/contracts/src/deska.ts`. Tanto la web como el panel validan el archivo con `deska-panel/course.js`. Mantener ese módulo independiente del SDK y del DOM. El lector conserva un curso y la selección en `deska.storage`. Sus acciones son `listar_lecciones`, `leer_leccion` y `abrir_leccion`. Las dos últimas reciben `{ numero }`. Con permiso `agent` no se admiten hosts externos. Mostrar el panel en el video y mantener la instalación en el README. [Reglas del bono](https://deskathon.deska.dev/en-vivo) · [Acciones y permisos del panel](https://www.deska.dev/docs/panel-mcp)
 
 ## Estado actual y decisiones
 
@@ -270,7 +270,7 @@ Actualizado el viernes 11 de diciembre de 2026. **Entrega: sábado 12 a las 11:0
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. `npm run typecheck` pasa en los tres workspaces y `npm test` pasa 78 pruebas (4 del frontend, 67 del backend y 7 de contratos). |
+| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. `npm run typecheck` pasa en los tres workspaces y `npm test` pasa 118 pruebas (11 del frontend, 7 de ellas de Deska; 100 del backend y 7 de contratos). |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo «fichero de biblioteca» (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. El sondeo sigue tras un fallo pasajero de red o del servidor (ver «Decisiones»). |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, calificar el quiz, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). Probados el 11 de diciembre contra el proyecto real de Supabase, con sesión anónima y a través de `https://aprendiendo-machin.duckdns.org`: curso, lecciones, quiz, refuerzo y recarga. |
@@ -279,8 +279,8 @@ Actualizado el viernes 11 de diciembre de 2026. **Entrega: sábado 12 a las 11:0
 | Despliegue del backend | **Cambio de plan: EC2 en lugar de Lambda + SQS.** La API corre con `@hono/node-server` (`src/local.ts`) y la cola en memoria, sin el límite de 15 minutos de Lambda; `backend/src/handlers/`, `backend/infra/` (salvo nginx) y `GENERATION_QUEUE_URL` quedan sin uso. Nginx hace de proxy de `https://aprendiendo-machin.duckdns.org` a `127.0.0.1:8787`, con HTTPS de certbot; su configuración está en `backend/infra/nginx/aprendiendo-machin.conf`. La API corre como servicio de systemd `aprendiendo-backend` (`backend/infra/systemd/aprendiendo-backend.service`): arranca con la máquina y se reinicia si se cae. Tras un `git pull` o un cambio en `backend/.env`: `sudo systemctl restart aprendiendo-backend`; logs con `journalctl -u aprendiendo-backend -f`. `backend/.env` usa `AGENTS=real` y `CORS_ORIGIN` incluye `https://aprendiendo-machin.vercel.app`. |
 | Despliegue del frontend | **Vercel:** conectado al repo; despliega `main` y las ramas. El sitio es **https://aprendiendo-machin.vercel.app** y ya tiene `NEXT_PUBLIC_API_URL=https://aprendiendo-machin.duckdns.org` y la clave publishable de Supabase, guardadas como tipo Config. **Pendiente:** `NEXT_PUBLIC_SUPABASE_URL` debe ser la Project URL (`https://<proyecto>.supabase.co`) y volver a desplegar. |
 | Supabase | Confirmado en el proyecto real: las migraciones están aplicadas y **Anonymous sign-ins** funciona. |
-| Entregables | Pendientes: `README.md` (hoy solo tiene el título), guion y video de hasta 2 minutos, y la descripción. El repo ya es público. |
-| Pruebas e2e y bono | `e2e/` y `deska-panel/` siguen vacíos; se retoman después de grabar. |
+| Entregables | README con instalación y uso de Deska. Quedan el guion, el video final de hasta 2 minutos y la descripción. El repo ya es público. |
+| Pruebas e2e y bono | El lector SDK 8 en `deska-panel/` se carga sin compilación. Se probó la descarga en Edge y las tres acciones en Deska 2.10 con «Try an action» y el ejemplo «Punteros en C». Pendiente probar una tarea supervisada con un agente autenticado. `e2e/` sigue reservado para el recorrido completo. |
 | Ampliaciones | Nivel configurable e índice adaptativo implementados en esta rama. Duración configurable, carga de temarios y Classroom siguen pendientes. |
 
 Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el plan inicial; para el despliegue vale la fila «Despliegue del backend».

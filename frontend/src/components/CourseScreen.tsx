@@ -10,6 +10,7 @@ import { COURSE_STATUS_LABEL, LEVEL_LABEL, isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
 import { CourseIndex, canOpenUnit } from "./CourseIndex";
 import { ErrorState } from "./ErrorState";
+import { ExportToDeska } from "./ExportToDeska";
 import { ReconnectNotice } from "./ReconnectNotice";
 import { GenerationProgress } from "./GenerationProgress";
 import { AlertIcon, ChevronLeftIcon } from "./Icons";
@@ -31,7 +32,8 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
   if (error && !course) return <ErrorState error={error} onRetry={refresh} />;
   if (!course) return <CourseSkeleton />;
 
-  const firstOpen = course.units.find(canOpenUnit);
+  const ready = course.units.filter(canOpenUnit);
+  const firstOpen = ready[0];
   const generating = stillGenerating(course);
   const pendingUnits = generating ? course.units.filter((u) => !canOpenUnit(u)).length : 0;
 
@@ -73,11 +75,20 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
             </span>
           )}
         </p>
-        {firstOpen && pendingUnits > 0 ? (
-          <StartWhileWaiting courseId={course.id} unit={firstOpen} pendingUnits={pendingUnits} />
-        ) : (
-          firstOpen && <StartLink courseId={course.id} unit={firstOpen} className="mt-7" />
-        )}
+        {firstOpen &&
+          (pendingUnits > 0 ? (
+            <>
+              <StartWhileWaiting courseId={course.id} unit={firstOpen} pendingUnits={pendingUnits} />
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <ExportToDeska courseId={course.id} ready={ready.length} total={course.units.length} />
+              </div>
+            </>
+          ) : (
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <StartLink courseId={course.id} unit={firstOpen} />
+              <ExportToDeska courseId={course.id} ready={ready.length} total={course.units.length} />
+            </div>
+          ))}
         </div>
 
         {/* Portaetiquetas del cajón: la clasificación del curso y el rango de sus fichas */}
