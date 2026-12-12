@@ -33,3 +33,18 @@ con `npm test -w frontend` dentro del entorno Nix. El demo mantiene la clave
 `aprendiendo:demo:v2`; los cursos anteriores conservan sus fixtures y los nuevos
 guardan el índice para reutilizarlo al recargar. Los datos son simulados y sus
 cantidades no condicionan al modelo real.
+
+
+## Fichas aprobadas y sondeo
+
+Con el mismo frontend y WebDriver locales, ejecutar:
+
+```bash
+nix develop -f shell.nix --arg withBrowserTests true -c node frontend/scripts/check-approved-lessons.mjs
+```
+
+Comprueba que no hay fichas ni enlaces antes de aprobar una lección, que la primera
+aparece por sondeo sin recargar, que el progreso general se actualiza y que las tres
+conservan su orden tras recargar. Verifica viewports 1440/390 px y errores del navegador.
+Usa solo datos simulados en localStorage; no llama al backend ni genera contenido real.
+Capturas e informe: `/tmp/deskathon-approved-lessons/` (0600).
