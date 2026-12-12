@@ -190,10 +190,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Cierre: el cajón vuelve a abrirse para el siguiente tema */}
+      {/*
+       * 4. Cierre: el cajón vuelve a abrirse para el siguiente tema. Con overflow-clip y no hidden:
+       * hidden crea un contenedor de scroll y las fichas se ligarían a él, que nunca se mueve.
+       */}
       <section
         aria-labelledby="cierre-heading"
-        className="cajon cierre relative mt-24 overflow-hidden px-6 pt-14 pb-28 text-center sm:mt-32 sm:px-10 sm:pt-20 sm:pb-36"
+        className="cajon cierre relative mt-24 overflow-clip px-6 pt-14 pb-28 text-center sm:mt-32 sm:px-10 sm:pt-20 sm:pb-36"
       >
         <h2
           id="cierre-heading"
