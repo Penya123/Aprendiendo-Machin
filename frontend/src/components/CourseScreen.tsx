@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { callNumber } from "@/lib/call-number";
-import type { CourseResponse } from "@/lib/contracts";
+import type { CourseResponse, UnitSummary } from "@/lib/contracts";
 import { rememberCourse } from "@/lib/recent-courses";
 import { COURSE_STATUS_LABEL, LEVEL_LABEL, isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
@@ -33,6 +33,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
 
   const firstOpen = course.units.find(canOpenUnit);
   const generating = stillGenerating(course);
+  const pendingUnits = course.units.filter((u) => isInProgress(u.status)).length;
 
   return (
     <>
@@ -72,14 +73,10 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
             </span>
           )}
         </p>
-        {firstOpen && (
-          <Link
-            href={`/courses/${course.id}/units/${firstOpen.id}`}
-            transitionTypes={["nav-forward"]}
-            className="btn btn-sello mt-7"
-          >
-            Empezar la lección {firstOpen.position}
-          </Link>
+        {firstOpen && pendingUnits > 0 ? (
+          <StartWhileWaiting courseId={course.id} unit={firstOpen} pendingUnits={pendingUnits} />
+        ) : (
+          firstOpen && <StartLink courseId={course.id} unit={firstOpen} className="mt-7" />
         )}
         </div>
 
@@ -149,6 +146,37 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
   );
 }
 
+function StartLink({ courseId, unit, className = "" }: { courseId: string; unit: UnitSummary; className?: string }) {
+  return (
+    <Link
+      href={`/courses/${courseId}/units/${unit.id}`}
+      transitionTypes={["nav-forward"]}
+      className={`btn btn-sello ${className}`}
+    >
+      Empezar la lección {unit.position}
+    </Link>
+  );
+}
+
+/**
+ * Aviso mientras se generan las demás lecciones: ya hay una lista y no hace falta esperar.
+ * Incluye el botón de empezar, que al terminar el curso vuelve a quedar solo.
+ */
+function StartWhileWaiting({ courseId, unit, pendingUnits }: { courseId: string; unit: UnitSummary; pendingUnits: number }) {
+  return (
+    <div className="ficha sube mt-7 max-w-[38rem] overflow-hidden text-ink">
+      <p className="ficha-cabecera heading px-5 pt-4 pb-3 text-xl">La lección {unit.position} ya está lista</p>
+      <div className="flex flex-col gap-4 px-5 pt-4 pb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <p className="text-ink-muted">
+          Puedes ir empezándola mientras preparamos{" "}
+          {pendingUnits === 1 ? "la lección que falta" : `las ${pendingUnits} lecciones que faltan`}.
+        </p>
+        <StartLink courseId={courseId} unit={unit} className="shrink-0" />
+      </div>
+    </div>
+  );
+}
+
 /** Anuncia por el live region cada lección que pasa a estar lista. */
 function useReadyAnnouncements(course: CourseResponse | null) {
   const seen = useRef<Set<string> | null>(null);
@@ -164,7 +192,12 @@ function useReadyAnnouncements(course: CourseResponse | null) {
     const fresh = ready.filter((u) => !seen.current?.has(u.id));
     fresh.forEach((u) => seen.current?.add(u.id));
     if (fresh.length > 0) {
-      setMessage(fresh.map((u) => `Lección ${u.position} lista: ${u.title}.`).join(" "));
+      const isFirst = fresh.length === ready.length;
+      const waiting = course.units.some((u) => isInProgress(u.status));
+      setMessage(
+        fresh.map((u) => `Lección ${u.position} lista: ${u.title}.`).join(" ") +
+          (isFirst && waiting ? " Puedes ir empezándola mientras preparamos las demás." : ""),
+      );
     }
   }, [course]);
 

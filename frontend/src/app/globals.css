@@ -273,6 +273,43 @@ blockquote {
       opacity: 0.85;
     }
   }
+  /* Nivel del curso: tres opciones a la vista; la elegida va entintada */
+  .nivel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.875rem;
+    padding-inline: 0.25rem;
+    border-radius: 3px;
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+
+    &:hover {
+      color: var(--sello);
+    }
+    &:has(:checked) {
+      background: var(--ink);
+      color: var(--surface);
+      font-weight: 700;
+    }
+    &:has(:focus-visible) {
+      outline: 3px solid var(--sello);
+      outline-offset: 2px;
+    }
+    &:has(:disabled) {
+      cursor: progress;
+    }
+    @media (forced-colors: active) {
+      &:has(:checked) {
+        outline: 2px solid Highlight;
+      }
+    }
+  }
   .btn-sm {
     min-block-size: 2.375rem;
     padding: 0 0.9rem;
