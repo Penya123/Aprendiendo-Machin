@@ -416,8 +416,9 @@ juntos. Un error en planificación conserva la búsqueda y un reinicio tras esa 
 retoma la redacción sin buscar otra vez. Sin selección suficiente se hace la búsqueda específica.
 
 El workflow tiene dos revisiones editoriales de la unidad: borrador inicial y una única
-corrección. Si hay evidencia suficiente, la corrección compacta; si falta, investiga el
-concepto indicado. Tras otro rechazo descarta el borrador y prueba una sola fusión breve
+corrección compacta. Si falta evidencia de un concepto esencial, busca ese concepto
+y después compacta con todos los fragmentos disponibles. Una búsqueda vacía o repetida
+conserva las fuentes y las observaciones anteriores; no obliga a mantener detalles accesorios. Tras otro rechazo descarta el borrador y prueba una sola fusión breve
 con la siguiente unidad en cola, redactada de nuevo y revisada con ambos objetivos.
 Una fusión rechazada cierra el curso y conserva las aprobadas. Los errores técnicos
 repiten el paso persistido sin gastar un rechazo ni crear otro trabajo de fusión.
@@ -425,3 +426,30 @@ repiten el paso persistido sin gastar un rechazo ni crear otro trabajo de fusió
 `backend/test/first-lesson-latency.test.ts` mide **solo una simulación**: cuatro llamadas
 con selección suficiente, cinco con búsqueda específica. Registra por separado espera
 FIFO y respuesta del modelo simulado; los milisegundos de ese test no son datos del proveedor.
+
+
+## Rescate de habilidades esenciales
+
+`prompts/objective.ts` define el criterio común del planificador, Diseñador y Revisor.
+Un objetivo describe una habilidad que se pueda demostrar. La cantidad de repeticiones,
+los escenarios y el formato de entrega pertenecen a la actividad salvo que sean esenciales.
+En un índice antiguo se conserva el objetivo original: la lección puede simplificar lo
+accesorio, pero debe enseñar cada parte esencial con evidencia. El Revisor debe rechazar
+la omisión de una parte indispensable, también en una versión compacta o fusionada.
+
+La corrección siempre entra en `compact`, incluso cuando primero busca evidencia.
+`parseState` adapta checkpoints anteriores en `write` con una corrección ya iniciada,
+sin repetir el paso guardado ni restablecer el contador. Los errores técnicos siguen
+el mismo mecanismo de reintento y no consumen el presupuesto editorial.
+
+`rejectionReason` usa la revisión persistida para distinguir falta de evidencia
+indispensable, citas inválidas y otros rechazos editoriales. El cierre conserva el detalle
+y el objetivo sin cubrir en el error del curso/unidad y en los eventos. No se requiere
+migración ni un cambio en el contrato HTTP.
+
+La regresión de seis lecciones está en `backend/test/essential-lesson-rescue.test.ts`.
+Usa respuestas de modelo simuladas y los adaptadores reales de redacción y revisión,
+con sus esquemas y comprobaciones de citas. Verifica rescate con búsqueda vacía/repetida,
+cierre por un concepto esencial ausente aunque lleguen tres fuentes nuevas, orden,
+recuperación de checkpoints/reinicio/429 y diagnóstico del cierre. No sustituye una
+validación semántica del modelo real sobre un curso nuevo.
