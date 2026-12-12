@@ -22,7 +22,7 @@ Tres agentes trabajan a la vista (Investigador, Diseñador, Revisor): cada afirm
 
 ## Operating Context
 
-Generación en segundo plano: el índice aparece primero y las lecciones se abren conforme quedan listas (sondeo cada 2 s). Estados: `queued`, `generating`, `ready`, `needs_review`, `failed` (cursos también `partial`). Sin backend, el frontend corre en modo demo con datos de ejemplo locales.
+Generación en segundo plano: antes del índice se muestra «Preparando el plan del curso»; después, «El plan inicial contempla hasta N lecciones», con el tamaño original conservado aunque haya fusiones. Actividad general y fichas solo de lecciones aprobadas conforme aparecen (sondeo cada 2 s). Una lección fallida no detiene las siguientes. Al terminar se muestran título, «N lecciones disponibles», «Empezar» y las fichas, sin numeración, ratios ni distinción completo/parcial. La navegación recorre las aprobadas aunque existan huecos internos. Sin aprobadas: «No pudimos generar un curso sobre este tema». Los estados y motivos permanecen internos para diagnóstico. Sin backend, el frontend corre en modo demo con datos de ejemplo locales.
 
 ## Capabilities and Constraints
 

@@ -1,6 +1,6 @@
 ---
 name: Aprendiendo
-description: Fichero de biblioteca para estudiar: cada curso es un cajón, cada lección una ficha con su número de clasificación.
+description: Fichero de biblioteca para estudiar: cada curso es un cajón, cada lección una ficha con la clasificación del curso, sin numeración visible.
 colors:
   suelo-archivero: "#e6e9ee"
   cartulina: "#ffffff"
@@ -295,7 +295,7 @@ Tres entradas, una sola vez y solo con `prefers-reduced-motion: no-preference`: 
 
 ### Do:
 - **Do** abrir cada ficha con datos con `.ficha-cabecera`: datos a máquina arriba y la raya roja de 2px debajo.
-- **Do** numerar las lecciones con la clasificación de `callNumber()` (`PC.1`, `PC.2`), en Courier Prime y en rojo de sello.
+- **Do** usar la clasificación del curso de `callNumber(topic)` (`PC`), en Courier Prime y en rojo de sello; las posiciones de las lecciones son internas. Mostrar cantidad disponible, sin ratios ni etiquetas de curso completo/parcial.
 - **Do** dibujar lo pendiente con `.lapiz` o borde punteado en línea fuerte, sin sombra.
 - **Do** marcar «correcto» con la tinta del cajón (#1f2a44), nunca en verde.
 - **Do** definir cada color nuevo con `light-dark()` en `:root` y exponerlo en `@theme inline`.
