@@ -6,6 +6,10 @@
 
 [Probar la web](https://aprendiendo-machin.vercel.app) · [Cómo funciona](#cómo-funciona) · [Ejecutar en local](#ejecutar-en-local) · [Panel de Deska](#llévalo-a-deska)
 
+<br/>
+
+<img src="docs/screenshots/portada.png" alt="Portada de Aprendiendo Machin: la ficha «¿Qué quieres aprender hoy?» con el campo del tema, el selector de nivel y el botón «Generar curso»" width="900">
+
 </div>
 
 ---
