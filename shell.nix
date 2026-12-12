@@ -7,5 +7,8 @@ pkgs.mkShell {
 
   shellHook = ''
     export npm_config_cache="/tmp/deskathon-npm-cache"
+    ${pkgs.lib.optionalString withBrowserTests ''
+      export OUTLINE_FIREFOX_BINARY="${pkgs.firefox-devedition}/bin/firefox-devedition"
+    ''}
   '';
 }

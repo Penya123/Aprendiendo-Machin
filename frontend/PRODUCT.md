@@ -14,7 +14,7 @@ Público secundario confirmado: el jurado del Deskathon, que evalúa el producto
 
 ## Product Purpose
 
-Aprendiendo convierte un solo campo («¿qué quieres aprender?») en un minicurso de tres lecciones para principiantes, con ejemplos, ejercicios, un quiz y fuentes reales. Éxito: la persona termina una lección, confía en lo que leyó porque puede abrir la fuente, y recibe una práctica de refuerzo cuando falla una pregunta.
+Aprendiendo convierte un tema o materia y un nivel opcional (Principiante por defecto, Intermedio o Avanzado) en un curso con ejemplos, ejercicios, quiz y fuentes reales. El Investigador delimita el temario antes del índice; el Diseñador decide entre 1 y 20 lecciones según la evidencia y el nivel. Éxito: la persona termina una lección, confía en lo que leyó porque puede abrir la fuente, y recibe una práctica de refuerzo cuando falla una pregunta.
 
 ## Positioning
 

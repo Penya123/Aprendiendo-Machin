@@ -9,12 +9,12 @@ const STEPS = [
   {
     who: "Investigador",
     title: "Busca las fuentes",
-    text: "Para cada objetivo de la lección hace una búsqueda real y guarda títulos, enlaces y fragmentos.",
+    text: "Primero busca fuentes para delimitar el temario. Después investiga cada objetivo y guarda sus enlaces y fragmentos.",
   },
   {
     who: "Diseñador",
     title: "Escribe la ficha",
-    text: "Redacta la lección con un ejemplo, un ejercicio y un quiz, citando solo las fuentes que encontró.",
+    text: "Prepara el índice con la evidencia y tu nivel. Luego escribe cada lección con ejemplo, ejercicio y quiz.",
   },
   {
     who: "Revisor",

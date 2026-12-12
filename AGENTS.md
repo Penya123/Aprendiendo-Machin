@@ -6,17 +6,17 @@ Este archivo es el punto de partida de las sesiones de Codex, Claude u otro asis
 
 Una persona escribe únicamente **qué quiere aprender** y recibe un curso que puede empezar a estudiar en la web. El agente encuentra las fuentes, arma el plan y entrega las lecciones escritas, los ejercicios y el quiz. La app guarda el progreso y prepara una práctica enfocada en un error que cometió el alumno.
 
-**Usuario principal de la demo:** una persona autodidacta. La entrada obligatoria es un solo campo, `topic`. El valor por defecto de la demo es un minicurso de **tres lecciones para principiantes**. El tema de referencia para grabar es **«Punteros en C»**. La generación debe funcionar para otros temas y el equipo probará al menos uno adicional.
+**Usuario principal de la demo:** una persona autodidacta. La entrada obligatoria es `topic`; el nivel es opcional: Principiante (por defecto), Intermedio o Avanzado. El Investigador delimita el temario antes del índice y el Diseñador decide entre 1 y 20 lecciones según el alcance y el nivel. El tema de referencia para grabar es **«Punteros en C»**. La generación debe funcionar para otros temas y el equipo probará al menos uno adicional.
 
 **Recorrido de entrega**
 
 1. En una sesión nueva, escribir «Punteros en C» y pulsar **Generar curso**.
-2. Ver el índice en cuanto se guarde y abrir una lección conforme esté lista. El minicurso terminado contiene tres lecciones, ejemplos, ejercicios y un quiz funcional.
+2. Ver el índice en cuanto se guarde y abrir una lección conforme esté lista. El curso terminado contiene las lecciones del índice, ejemplos, ejercicios y un quiz funcional.
 3. Abrir una fuente que el agente encontró y que respalda una explicación de la lección.
 4. Contestar una pregunta del quiz, ver el resultado y, ante un error, abrir la práctica de refuerzo que el agente agregó al curso.
 5. Recargar y comprobar que el curso y el intento siguen disponibles.
 
-**Ampliaciones tras completar el recorrido:** duración y nivel configurables, carga de temarios, modo docente con Classroom y Forms, e integración con Deska para el bono. Si el tiempo aprieta, integrar y grabar el recorrido principal tiene prioridad. El esquema de datos ya reserva `level` y `lesson_count` en `courses` (por defecto `beginner` y `3`), así que la ampliación de duración y nivel no necesita migración.
+**Ampliaciones tras completar el recorrido:** duración configurable, carga de temarios, modo docente con Classroom y Forms, e integración con Deska para el bono. Si el tiempo aprieta, integrar y grabar el recorrido principal tiene prioridad. El nivel se guarda en `courses.level`. La migración `0003_adaptive_course_outline.sql` permite `lesson_count=null` antes del índice y guarda su total real de forma atómica.
 
 ## Tecnologías del MVP y configuración inicial
 
@@ -175,7 +175,7 @@ La pieza clave es `packages/contracts/`. Backend la sube en los primeros 30 minu
 | **Investigador** | Objetivo de aprendizaje y, si corresponde, qué evidencia faltó. | Resultados de una búsqueda real con título, URL y fragmentos. La app asigna los IDs de fuente. |
 | **Revisor** | Borrador, afirmaciones, preguntas y fragmentos de evidencia. | Aprobación o correcciones puntuales, con indicación de si falta buscar evidencia. |
 
-El workflow coordina `planear → investigar → redactar → revisar → guardar`. En cada lección, el backend comprueba que las citas apunten a fuentes recuperadas para esa unidad. La base de datos lo refuerza: `citations` tiene una clave foránea compuesta `(unit_id, source_id)` hacia `sources`, así que una cita a una fuente de otra unidad falla al insertarse. Si falta evidencia, la unidad vuelve al Investigador. Si requiere una corrección, vuelve al Diseñador. Se aplican hasta dos rondas automáticas de corrección (contadas en `units.revision_round`); si sigue sin aprobación, la unidad queda en `needs_review` y no se muestra al alumno. Las lecciones de un curso se generan de una en una, en orden, para no rebasar el límite de AI Gateway (5 peticiones por minuto con `openai/gpt-5-mini`). Conservar las unidades ya listas y actualizar por ID al reintentar.
+El workflow coordina `investigarTemario → planear → investigar cada lección → redactar → revisar → guardar`. En cada lección, el backend comprueba que las citas apunten a fuentes recuperadas para esa unidad. La base de datos lo refuerza: `citations` tiene una clave foránea compuesta `(unit_id, source_id)` hacia `sources`, así que una cita a una fuente de otra unidad falla al insertarse. Si falta evidencia, la unidad vuelve al Investigador. Si requiere una corrección, vuelve al Diseñador. Se aplican hasta dos rondas automáticas de corrección (contadas en `units.revision_round`); si sigue sin aprobación, la unidad queda en `needs_review` y no se muestra al alumno. Las lecciones de un curso se generan de una en una, en orden, para no rebasar el límite de AI Gateway (5 peticiones por minuto con `openai/gpt-5-mini`). Conservar las unidades ya listas y actualizar por ID al reintentar.
 
 Las respuestas correctas del quiz se guardan en el servidor, en `question_answers`, que el cliente no puede leer. La calificación de opción múltiple se calcula en código. El resultado identifica el objetivo fallado, con el que el Diseñador produce una práctica y el Revisor comprueba su explicación antes de mostrarla. Registrar acciones reales del workflow para la demo en `workflow_events` sin mostrar razonamiento interno del modelo.
 
@@ -210,7 +210,7 @@ El responsable de backend publica los tipos compartidos al arrancar en `packages
 
 | Ruta | Contrato mínimo | Responsable |
 | --- | --- | --- |
-| `POST /api/courses` | `{ topic }` → `202` con `{ courseId }`. | Backend |
+| `POST /api/courses` | `{ topic, level? }` → `202` con `{ courseId }`. `level` omitido usa `beginner`. | Backend |
 | `GET /api/courses/:courseId` | Título, estado del curso, lista ordenada de unidades con `id`, `title` y `status`, y `events` con la actividad de los agentes. | Backend |
 | `GET /api/units/:unitId` | Lección, ejercicio, fuentes y preguntas con sus opciones (sin la respuesta correcta). Incluir en `latestResult` la última respuesta del alumno a cada pregunta y en `reinforcements` sus prácticas con su estado. | Backend, con el contrato de evaluación |
 | `POST /api/units/:unitId/quiz-attempts` | `{ answers: [{ questionId, optionId }] }` → puntuación, resultado por pregunta con su objetivo fallado y `reinforcements` con el estado de cada práctica. | Evaluación |
@@ -243,7 +243,7 @@ Los roles se asignan a personas. Cada persona puede usar su propio asistente de 
 
 1. **Primeros 20–30 minutos.** Asignar una persona a cada rol, compartir el repo, aplicar la migración y publicar `packages/contracts/` con rutas, tipos y un fixture por respuesta. Cada persona puede empezar su parte con este archivo y una rama propia.
 2. **Primer recorrido integrado.** Una entrada real crea un curso, el workflow genera una lección con fuente y el navegador la abre. Conectar esto en cuanto cada capa tenga lo mínimo.
-3. **Entrega base.** Terminar las tres lecciones, calificar el quiz y generar el refuerzo. Probar un segundo tema, recargar el curso y comprobar cómo se ve cuando una generación falla.
+3. **Entrega base.** Terminar las lecciones del índice, calificar el quiz y generar el refuerzo. Probar un segundo tema, recargar el curso y comprobar cómo se ve cuando una generación falla.
 4. **Primera grabación.** Mostrar un tema escrito desde una sesión nueva, el curso terminado, una fuente y una práctica que aparece tras el error. La actividad del agente debe corresponder a acciones reales registradas en `workflow_events`. Después de grabar esta versión, dedicar el margen al panel y al pulido.
 
 ## Cómo empezar cada sesión con un asistente
@@ -268,7 +268,7 @@ Actualizado el viernes 11 de diciembre de 2026. **Entrega: sábado 12 a las 11:0
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. `npm run typecheck` pasa en los tres workspaces y `npm test` pasa 65 pruebas (59 del backend, 6 de contratos). |
+| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. `npm run typecheck` pasa en los tres workspaces y `npm test` pasa 78 pruebas (4 del frontend, 67 del backend y 7 de contratos). |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo «fichero de biblioteca» (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. El sondeo sigue tras un fallo pasajero de red o del servidor (ver «Decisiones»). |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, calificar el quiz, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). Probados el 11 de diciembre contra el proyecto real de Supabase, con sesión anónima y a través de `https://aprendiendo-machin.duckdns.org`: curso, lecciones, quiz, refuerzo y recarga. |
@@ -279,7 +279,7 @@ Actualizado el viernes 11 de diciembre de 2026. **Entrega: sábado 12 a las 11:0
 | Supabase | Confirmado en el proyecto real: las migraciones están aplicadas y **Anonymous sign-ins** funciona. |
 | Entregables | Pendientes: `README.md` (hoy solo tiene el título), guion y video de hasta 2 minutos, y la descripción. El repo ya es público. |
 | Pruebas e2e y bono | `e2e/` y `deska-panel/` siguen vacíos; se retoman después de grabar. |
-| Ampliaciones | Nivel y duración configurables, carga de temarios y Classroom: se retoman después de grabar el recorrido principal. |
+| Ampliaciones | Nivel configurable e índice adaptativo implementados en esta rama. Duración configurable, carga de temarios y Classroom siguen pendientes. |
 
 Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el plan inicial; para el despliegue vale la fila «Despliegue del backend».
 
@@ -313,6 +313,7 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 - Todo termina en un estado final. Cada trabajo tiene 2 intentos; después, la unidad o el curso pasa a `failed`. Si no, el frontend sondearía para siempre.
 - Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección. Si persiste tras las dos rondas, la lección queda en `needs_review`.
 - **Solo se publican las lecciones aprobadas por el Revisor.** Una lección en `needs_review` aparece en el índice sin poder abrirse; la API no devuelve su contenido y su quiz responde `409 unit_not_ready`. La regla está en `isReadable` (`backend/src/db/repositories/units.ts`) y `canOpenUnit` (`frontend/src/components/CourseIndex.tsx`).
+- **Índice adaptativo:** `lessonCount` es `null` antes del plan y después coincide con `units.length`. `save_course_plan` (migración `0003`) guarda metadatos y unidades en una transacción; el primer índice gana y se conserva al reintentar. La cola local deduplica trabajos pendientes o en curso.
 - **Generación secuencial:** `planCourse` encola solo la primera lección pendiente y cada unidad encola la siguiente al terminar, también si falla (`enqueueNextUnit` en `backend/src/workflows/generate-course.ts`).
 - **Refuerzo:** hay una sola práctica por alumno, unidad y objetivo. Repetir el mismo error devuelve la que ya existe; solo se vuelve a generar si quedó en `failed`. El Revisor tiene una ronda de corrección y no se buscan fuentes nuevas.
 - Si la lección está en `needs_review`, su práctica también queda en `needs_review` aunque el Revisor la apruebe, porque se revisa contra esa lección.
@@ -331,7 +332,7 @@ La cola local vive en memoria. Al reiniciar, la API retoma los cursos y las prá
 
 **Siguiente para cada rol**
 
-- **Agentes:** `planearCurso({ topic, level, lessonCount })` ya usa `planSchema` y se conecta a `createRealAgents().planear`. Si la cantidad difiere, lanza `CoursePlanError` (`expected`, `actual`) y el workflow puede reintentar. `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo` reutilizan los contratos compartidos; la firma y ejemplos están en `backend/src/agents/README.md`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
+- **Agentes:** `investigarTemario({ topic, level? })` recupera fuentes antes del índice. `planearCurso({ topic, level?, sources })` usa `planSchema` y decide entre 1 y 20 unidades; ya no recibe `lessonCount` ni exporta `CoursePlanError`. Ambas funciones se conectan a `createRealAgents()`. `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo` reutilizan los contratos compartidos; la firma y ejemplos están en `backend/src/agents/README.md`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
 - **Evaluación:** la ruta del quiz ya existe (`backend/src/http/routes/quiz-attempts.ts`, con `backend/src/evaluation/`). Sigue probar el recorrido real con «Punteros en C» y un segundo tema, y preparar el guion y la grabación.
 - **Backend:** integrar `fix/backend` en `main` (nginx, servicio de systemd y generación secuencial). La API ya corre en la EC2 y `https://aprendiendo-machin.duckdns.org/health` responde 200. Falta corregir `NEXT_PUBLIC_SUPABASE_URL` en Vercel y redesplegar.
 - **Frontend:** recorrer la demo en https://aprendiendo-machin.vercel.app, también en móvil, cuando Vercel tenga la URL correcta de Supabase. Hecho: el sondeo sobrevive a fallos pasajeros, `typecheck` es `next typegen && tsc --noEmit` y las marcas `[S1]` se enlazan o se ocultan.
@@ -471,3 +472,22 @@ en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
 - Pasaron el typecheck de los tres workspaces y 53 pruebas (33 de agentes,
   14 de integración/backend y 6 de contratos), tras `npm ci` y
   `npm exec -w frontend -- next typegen` dentro de `shell.nix`.
+
+
+### Índices adaptativos y nivel — contexto vigente
+
+Este apartado sustituye las firmas históricas con `lessonCount` de las validaciones anteriores.
+
+- Rama `feat/adaptive-course-outline`, desde `origin/main` en `3e7f2aa`; se revisó el árbol limpio antes de empezar. Los commits son locales; el usuario hace el push.
+- Ya existían los tres niveles, su propagación por lección, la generación secuencial, el quiz, el refuerzo y el sondeo tolerante a fallos. Se conservaron esas funciones.
+- `POST /api/courses` acepta `{ topic, level? }`, valida el enum y guarda el nivel. La portada ofrece los tres niveles con Principiante seleccionado; muestra el total solo al existir el índice.
+- Nueva exportación `investigarTemario`: reutiliza el adaptador de Parallel Search y sus resultados nativos. Busca temarios, conceptos y prerrequisitos según tema y nivel. El Diseñador recibe los fragmentos y decide el índice (1–20), sin cantidad exacta de entrada.
+- `planCourse` no replantea un curso con unidades existentes. Guarda por RPC y encola las unidades reales en secuencia, conservando el nivel para investigación, redacción y revisión.
+- **Antes del deploy:** detener el worker anterior, aplicar `supabase/migrations/0003_adaptive_course_outline.sql`, desplegar el código nuevo y reiniciar el backend. Es necesario coordinar ese cambio porque los cursos sin índice pasan a tener `lesson_count=null`. No se aplicó la migración al proyecto remoto durante esta tarea.
+- La migración conserva filas e IDs de unidades, intentos y refuerzos, ajusta el total de cursos anteriores al índice existente y usa un bloqueo por curso para guardar título, resumen, total y unidades en una sola transacción. Un reintento o un escritor concurrente no mezcla índices. La función solo puede ejecutarla `service_role`.
+- El demo conserva la clave `aprendiendo:demo:v2`. Los cursos nuevos guardan `outline` y una versión de fixture; los anteriores siguen usando los fixtures legados con sus preguntas e intentos. Los datos simulados cubren los tres niveles y cantidades de 1/6 unidades.
+- `npm run typecheck` pasó en todos los workspaces y `npm test` pasó 78 pruebas. El test de PostgreSQL desechable comprobó migración, 1/6 unidades, rollback, permisos, datos anteriores y dos escritores concurrentes:
+  `nix develop -f shell.nix --arg withDatabaseTests true -c bash supabase/test/adaptive-course-outline.sh`.
+- Se probaron los agentes reales con la clave del servidor: «Operador de dirección en C» en Principiante y «Probabilidad y estadística» en Intermedio. El último plan eligió 5 y 13 unidades respectivamente; el número puede variar entre ejecuciones. Cada búsqueda recuperó cinco fuentes. Se revisaron tema, objetivos y progresión. El índice amplio cubrió probabilidad condicional, variables, distribuciones, inferencia y modelos estadísticos.
+- Informe privado de esa validación: `/tmp/deskathon-agents/adaptive-plans.json`, con fragmentos, IDs de búsqueda y tiempos. Las búsquedas tardaron 30898/26136 ms; una revisión de los índices con esa misma evidencia tardó 14732/20719 ms. No se generaron ni guardaron cursos nuevos en el despliegue durante esta prueba.
+- Firefox headless comprobó los tres niveles, envío al demo, índices de 1/6 unidades y recarga, con viewports CSS reales de 1440/768/390 px, sin desbordamiento horizontal ni errores de navegador. Capturas e informe en `/tmp/deskathon-adaptive-outline/`. La prueba reproducible está en `frontend/scripts/check-outline.mjs`; ver `frontend/scripts/README.md`.
