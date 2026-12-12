@@ -57,7 +57,7 @@ export default function HomePage() {
            */}
           <RecentCourses />
           <div className="relative mt-7 sm:mt-9">
-            <div aria-hidden="true" className="px px-fondo ficha-atras absolute inset-x-6 -top-7 h-40 sm:inset-x-12 sm:-top-9" />
+            <div aria-hidden="true" className="px px-fondo ficha-atras absolute origin-top inset-x-6 -top-7 h-40 sm:inset-x-12 sm:-top-9" />
             <div aria-hidden="true" className="px px-medio ficha-atras absolute inset-x-3 -top-3.5 h-40 sm:inset-x-6 sm:-top-[1.125rem]" />
             <div className="px px-frente relative z-10">
               <div className="ficha sube">

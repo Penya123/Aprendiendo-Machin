@@ -421,6 +421,117 @@ blockquote {
   border-radius: var(--radius-lg);
 }
 
+/* En la capa components para que las utilidades (hidden, @min-…) puedan ocultarlas. */
+@layer components {
+  /* Pestañas de tus cursos: nacen del borde de la ficha de atrás, sin colgar por debajo. */
+  .pestana {
+    display: block;
+    min-height: 44px;
+    padding: 0.65rem 0.8rem 0.6rem;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: color-mix(in oklab, var(--surface) 88%, var(--cajon));
+    color: var(--ink);
+    transition:
+      color 0.15s,
+      background-color 0.15s;
+  }
+  .pestana-curso > a:hover {
+    color: var(--sello);
+  }
+  .pestana:focus-visible,
+  .pestana a:focus-visible {
+    outline-offset: -3px;
+  }
+  /* El enlace y la «x» comparten pestaña; cada uno con su propia área. */
+  .pestana-curso {
+    align-items: stretch;
+    padding: 0;
+  }
+  .pestana-curso > a {
+    padding: 0.65rem 0.1rem 0.6rem 0.8rem;
+  }
+  .quitar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.9rem;
+    border-radius: var(--radius-lg);
+    color: var(--ink-muted);
+    font-size: 0.85rem;
+    transition: color 0.15s;
+  }
+  .quitar:hover {
+    color: var(--sello);
+  }
+  .quitar:focus-visible {
+    outline-offset: -3px;
+  }
+  .quitar-ficha {
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: 2.75rem;
+    height: 2.2rem;
+    font-size: 1rem;
+  }
+  .aviso-quitado {
+    flex: none;
+    padding: 0.35rem 1rem;
+    background: var(--cajon-2);
+    color: var(--cajon-ink);
+    border-top: 1px solid color-mix(in oklab, var(--cajon-ink-muted) 45%, transparent);
+  }
+  .aviso-flotante {
+    position: fixed;
+    z-index: 60;
+    inset: auto 1rem max(1rem, env(safe-area-inset-bottom));
+    width: fit-content;
+    max-width: min(28rem, 100% - 2rem);
+    margin-inline: auto;
+    border: 1px solid color-mix(in oklab, var(--cajon-ink-muted) 45%, transparent);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 12px 30px -12px rgb(15 22 40 / 0.6);
+  }
+  .pestana-todos {
+    background: var(--cajon-2);
+    color: var(--cajon-ink);
+    border: 1px solid color-mix(in oklab, var(--cajon-ink-muted) 55%, transparent);
+    border-block-end: 0;
+  }
+  .pestana-todos:hover {
+    background: color-mix(in oklab, var(--cajon-2) 85%, var(--cajon-ink));
+    color: var(--cajon-ink);
+  }
+}
+
+/* Cajón con todos los cursos (<dialog>): la cabecera queda fija y solo se desplaza la lista. */
+.todos {
+  width: min(46rem, 100% - 2rem);
+  max-height: min(40rem, 100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.todos[open] {
+  display: flex;
+  flex-direction: column;
+}
+.todos::backdrop {
+  background: rgb(15 22 40 / 0.6);
+  /* Contenedor de scroll: la página de detrás no se desplaza. */
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.todos-lista {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .todos[open] {
+    animation: ficha-sube 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
 @variant ligado-al-scroll {
   @media (prefers-reduced-motion: no-preference) {
     .px {
