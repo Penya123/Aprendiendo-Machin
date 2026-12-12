@@ -83,3 +83,36 @@ test("dos cursos en la cola comparten cuota, continúan tras un 429 y guardan ca
     }
   }
 });
+
+test("al agotar los reintentos del modelo y del trabajo, el workflow cierra el curso como failed", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 0 });
+  t.mock.method(console, "error", () => {});
+  let attempts = 0;
+  const model = rateLimitedModel(new MockLanguageModelV4({ doGenerate: async () => {
+    attempts += 1;
+    throw Object.assign(new Error("429 persistente de prueba"), { statusCode: 429, isRetryable: true });
+  } }), new ModelRequestLimiter());
+  const agents: Agents = {
+    ...createMockAgents({ delayMs: 0 }),
+    investigarTemario: async () => {
+      await generateText({ ...agentSettings({ model }), prompt: "prueba" });
+      throw new Error("La petición debía fallar");
+    },
+  };
+  let finished = false;
+  const run = runConcurrentCourses(agents, [{ topic: "Error persistente", level: "beginner" }]);
+  void run.then(() => { finished = true; });
+  for (let i = 0; i < 12 && !finished; i += 1) {
+    for (let j = 0; j < 12; j += 1) await nextTurn();
+    t.mock.timers.tick(60_000);
+  }
+  for (let j = 0; j < 12; j += 1) await nextTurn();
+  assert.equal(finished, true);
+  const { courses, units, jobs, events } = await run;
+  assert.equal(attempts, 8, "Cuatro intentos por llamada y dos entregas del trabajo");
+  assert.equal(jobs.length, 2);
+  assert.equal(courses[0]!.status, "failed");
+  assert.equal(units.length, 0);
+  assert.equal(events.filter(event => event.step === "retry").length, 1);
+  assert.equal(events.filter(event => event.step === "error").length, 1);
+});
