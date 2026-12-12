@@ -72,7 +72,7 @@ AGENTS=mock                       # mock o real (real usa AI Gateway y tiene cos
 **Configuración de Supabase**
 
 1. En el panel de Supabase, activar **Anonymous sign-ins** (Authentication → Sign In / Providers). Sin esto no hay sesión anónima y RLS bloquea todo.
-2. Aplicar en orden las migraciones de `supabase/migrations/` (`0001`, `0002`) con `supabase db push` o pegándolas en el SQL Editor.
+2. Aplicar en orden las migraciones de `supabase/migrations/` (de `0001` a `0004`) con `supabase db push` o pegándolas en el SQL Editor.
 3. Opcional: si el frontend se suscribe con `supabase.channel(...)` para ver el índice y el estado sin polling, descomentar la última línea de la migración, que agrega `courses`, `units`, `reinforcements` y `workflow_events` a la publicación de Realtime.
 
 Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. El frontend ya trae un **modo demo**: si `NEXT_PUBLIC_API_URL` está vacío, usa una API simulada en el navegador (`frontend/src/lib/mock-api.ts`) que imita el contrato completo, incluido el refuerzo tras un error. Al definir la variable pasa a llamar al backend real sin otros cambios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
@@ -94,6 +94,8 @@ supabase/                         # BACKEND
   migrations/
     0001_init.sql                 # esquema inicial + RLS
     0002_courses_solo_servidor.sql
+    0003_adaptive_course_outline.sql
+    0004_autonomous_generation.sql
 packages/
   contracts/                      # COMPARTIDO, lo publica Backend primero (@deskathon/contracts)
     package.json
@@ -175,7 +177,7 @@ La pieza clave es `packages/contracts/`. Backend la sube en los primeros 30 minu
 | **Investigador** | Objetivo de aprendizaje y, si corresponde, qué evidencia faltó. | Resultados de una búsqueda real con título, URL y fragmentos. La app asigna los IDs de fuente. |
 | **Revisor** | Borrador, afirmaciones, preguntas y fragmentos de evidencia. | Aprobación o correcciones puntuales, con indicación de si falta buscar evidencia. |
 
-El workflow coordina `investigarTemario → planear → investigar cada lección → redactar → revisar → guardar`. En cada lección, el backend comprueba que las citas apunten a fuentes recuperadas para esa unidad. La base de datos lo refuerza: `citations` tiene una clave foránea compuesta `(unit_id, source_id)` hacia `sources`, así que una cita a una fuente de otra unidad falla al insertarse. Si falta evidencia, la unidad vuelve al Investigador. Si requiere una corrección, vuelve al Diseñador. Se aplican hasta dos rondas automáticas de corrección (contadas en `units.revision_round`); si sigue sin aprobación, la unidad queda en `needs_review` y no se muestra al alumno. Las lecciones de un curso se generan de una en una, en orden, con guardado progresivo. Una FIFO por modelo compartida entre todos los cursos del proceso limita los envíos a cinco intentos por ventana móvil de 60 segundos, incluidos los reintentos. Conservar las unidades ya listas y actualizar por ID al reintentar.
+El workflow coordina `investigarTemario → planear → investigar cada lección → redactar → revisar → guardar`. En cada lección, el backend comprueba que las citas apunten a fuentes recuperadas para esa unidad. La base de datos lo refuerza: `citations` tiene una clave foránea compuesta `(unit_id, source_id)` hacia `sources`, así que una cita a una fuente de otra unidad falla al insertarse. Si falta evidencia, la unidad vuelve al Investigador. Si requiere una corrección, vuelve al Diseñador. Tras dos correcciones sin aprobación, la lección se compacta, después se fusiona con la siguiente y, si tampoco basta, el curso se cierra (ver «Generación autónoma y secuencial»). Las lecciones de un curso se generan de una en una, en orden, con guardado progresivo. Una FIFO por modelo compartida entre todos los cursos del proceso limita los envíos a cinco intentos por ventana móvil de 60 segundos, incluidos los reintentos. Conservar las unidades ya listas y actualizar por ID al reintentar.
 
 Las respuestas correctas del quiz se guardan en el servidor, en `question_answers`, que el cliente no puede leer. La calificación de opción múltiple se calcula en código. El resultado identifica el objetivo fallado, con el que el Diseñador produce una práctica y el Revisor comprueba su explicación antes de mostrarla. Registrar acciones reales del workflow para la demo en `workflow_events` sin mostrar razonamiento interno del modelo.
 
@@ -218,7 +220,7 @@ El responsable de backend publica los tipos compartidos al arrancar en `packages
 **Estados**
 
 - Unidades y prácticas de refuerzo: `queued`, `generating`, `ready`, `needs_review` y `failed`.
-- Cursos: `queued`, `generating`, `ready`, `partial` (alguna unidad quedó en `needs_review` o `failed`) y `failed`.
+- Cursos: `queued`, `generating`, `ready`, `partial` (hay lecciones aprobadas, pero quedó algún objetivo sin cubrir; el motivo está en `error`) y `failed`.
 
 Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`, entre otros; ver `packages/contracts/README.md`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
 
@@ -311,12 +313,12 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 - `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
 - Los fragmentos de las fuentes en los fixtures son textos de ejemplo, no citas literales. No usarlos en la grabación.
 - Las prácticas en `needs_review` traen contenido y se muestran con un aviso. Las **lecciones** en `needs_review` no se muestran ni se puede contestar su quiz.
-- Todo termina en un estado final. Cada trabajo tiene 2 intentos; después, la unidad o el curso pasa a `failed`. Si no, el frontend sondearía para siempre.
-- Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección. Si persiste tras las dos rondas, la lección queda en `needs_review`.
+- Todo termina en un estado final. Un trabajo de lección admite 5 entregas sin avanzar y los demás 2 (`MAX_ATTEMPTS` en `queue.ts`); después el curso se cierra. Si no, el frontend sondearía para siempre.
+- Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección, igual que un rechazo del Revisor.
 - **Solo se publican las lecciones aprobadas por el Revisor.** Una lección en `needs_review` aparece en el índice sin poder abrirse; la API no devuelve su contenido y su quiz responde `409 unit_not_ready`. La regla está en `isReadable` (`backend/src/db/repositories/units.ts`) y `canOpenUnit` (`frontend/src/components/CourseIndex.tsx`).
 - **Índice adaptativo:** `lessonCount` es `null` antes del plan y después coincide con `units.length`. `save_course_plan` (migración `0003`) guarda metadatos y unidades en una transacción; el primer índice gana y se conserva al reintentar. La cola local deduplica trabajos pendientes o en curso.
 - **Estudiar mientras se genera:** en cuanto hay una lección lista y quedan otras pendientes, la portada del curso muestra «La lección N ya está lista» con el botón para empezarla (`StartWhileWaiting` en `frontend/src/components/CourseScreen.tsx`). Al terminar la generación queda solo el botón.
-- **Generación secuencial:** `planCourse` encola solo la primera lección pendiente y cada unidad encola la siguiente al terminar, también si falla (`enqueueNextUnit` en `backend/src/workflows/generate-course.ts`).
+- **Generación secuencial:** la siguiente lección solo se encola cuando la actual está publicada como `ready`. Lo decide únicamente `advanceCourse` (`backend/src/workflows/generate-course.ts`); una lección que agota sus intentos cierra el curso.
 - **Refuerzo:** hay una sola práctica por alumno, unidad y objetivo. Repetir el mismo error devuelve la que ya existe; solo se vuelve a generar si quedó en `failed`. El Revisor tiene una ronda de corrección y no se buscan fuentes nuevas.
 - Si la lección está en `needs_review`, su práctica también queda en `needs_review` aunque el Revisor la apruebe, porque se revisa contra esa lección.
 - Si la cola falla al pedir la práctica, el alumno recibe su calificación y la práctica aparece en `failed`.
@@ -325,7 +327,7 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 
 **Probar el backend en local**
 
-1. Aplicar las migraciones `0001` y `0002`, y activar **Anonymous sign-ins** en Supabase.
+1. Aplicar las migraciones de `0001` a `0004`, y activar **Anonymous sign-ins** en Supabase.
 2. Copiar `backend/.env.example` a `backend/.env` y completar `SUPABASE_URL` y `SUPABASE_SECRET_KEY`.
 3. `npm run dev -w backend` arranca la API y el worker en `http://localhost:8787`. `GET /health` comprueba que responde.
 4. En `frontend/.env.local`, definir `NEXT_PUBLIC_API_URL=http://localhost:8787` y las dos variables públicas de Supabase; luego `npm run dev -w frontend`.
@@ -509,3 +511,17 @@ Este apartado sustituye las firmas históricas con `lessonCount` de las validaci
 - Validación real final: los cursos «Qué elemento químico representa H en la tabla periódica» y «Qué elemento químico representa O en la tabla periódica» terminaron en `ready`, con 1 y 4 lecciones. Duraron 271921 ms y 511806 ms desde el inicio compartido. Se registraron 28 intentos, incluidos tres HTTP 429 recuperados; el máximo fue cinco inicios por ventana móvil. Se conservaron las lecciones ya guardadas mientras las siguientes seguían generándose.
 - El informe usa `timestampSource=limiter-admission`: registra la misma marca que consume el cupo, antes de los awaits del SDK. Durante el desarrollo se corrigió una medición posterior en middleware que podía aparentar seis inicios por una diferencia de 1 ms en el borde de la ventana. La prueba final completó todas sus aserciones con código 0.
 - No hay migración nueva ni cambios de rutas, modelos, contratos o frontend. Las claves siguen siendo exclusivas del servidor y no se imprimen.
+
+### Generación autónoma y secuencial — contexto vigente
+
+Sustituye lo anterior sobre rondas y lecciones en `needs_review`. Rama `feat/generacion-autonoma`, desde `main` en `24a5bdc`.
+
+- **Antes del deploy:** aplicar `supabase/migrations/0004_autonomous_generation.sql` y después desplegar y reiniciar el backend. El backend anterior funciona con la migración aplicada; el nuevo no funciona sin ella. No se aplicó al proyecto remoto.
+- **Progreso persistente:** cada paso de una lección (buscar, redactar, revisar, publicar) se guarda en `unit_drafts`. Un 429, un fallo o un reinicio repiten solo el paso pendiente con las mismas fuentes y borrador, y no gastan correcciones. La tabla contiene las respuestas del quiz: es solo del servidor, como `question_answers`.
+- **Ante un rechazo** (`afterRejection` en `backend/src/workflows/lesson-state.ts`): dos correcciones, versión compacta con una corrección, fusión con la siguiente lección con una corrección y, por último, cierre. `NoEvidenceError` (la búsqueda funcionó, pero sin fuentes) sigue ese camino; un error técnico vuelve a la cola, que espera 30 s, 1, 2 y 4 min.
+- **Fusión:** la lección conserva su posición e ID, `units.objectives` guarda ambos objetivos y la absorbida se borra. El total baja y las posteriores se recorren en la misma transacción (`publish_lesson`).
+- **Cierre:** `close_course` guarda en `courses.error` el objetivo sin cubrir y deja las lecciones posteriores en `failed`. Un curso solo es `ready` si las aprobadas cubren `courses.plan_objectives`.
+- **Cursos anteriores:** al arrancar, `reopen_rejected_courses` retoma los que tienen lecciones en `needs_review`, solo los de esa máquina (prefijo de `workflow_run_id`). Esto consume cupo de AI Gateway en el primer arranque tras el deploy.
+- **Contrato:** cada elemento de `corrections` en `reviewSchema` lleva ahora `excerpt` (fragmento literal que falla, o `null`). Las rutas de la API no cambian. Las **prácticas** de refuerzo sí pueden seguir terminando en `needs_review`.
+- **Frontend:** en un curso cerrado, la lección que agotó sus intentos muestra «Sin cubrir» y las posteriores «No generada».
+- Pruebas: `backend/test/autonomous-generation.test.ts` interrumpe el proceso tras cada escritura y lo reinicia. Las funciones SQL se comprueban con `nix develop -f shell.nix --arg withDatabaseTests true -c bash supabase/test/autonomous-generation.sh`. No se probó todavía con los modelos reales.
