@@ -156,7 +156,7 @@ test("la única corrección compacta si hay evidencia y conserva las observacion
   assert.ok(store.events.some((event) => event.message.startsWith("Simplificando la lección 1")));
 });
 
-test("si ni compacta funciona, la fusiona con la siguiente: un total menos y ambos objetivos", async (t) => {
+test("tras dos rechazos fusiona una vez: un total menos y ambos objetivos", async (t) => {
   const { store, course, mock } = setup(t);
   const [first, second, third] = store.units.map((unit) => unit.id);
   const { agents } = watched(store, { ...mock, revisar: async (input) =>
@@ -273,4 +273,84 @@ test("un curso solo está completo si las aprobadas cubren todos los objetivos",
   assert.equal(finalStatus([unit("ready", "a"), unit("failed", "b")], ["a", "b"]), "partial");
   assert.equal(finalStatus([unit("ready", "a"), unit("needs_review", "b")], ["a", "b"]), null);
   assert.equal(finalStatus([unit("failed", "a")], ["a"]), "failed");
+});
+
+test("429 en la segunda revisión y timeout de fusión retoman ese paso sin otra corrección ni otra fusión", async t => {
+  const { store, course, mock } = setup(t, ["ready", "queued", "queued"]);
+  const [approvedId, currentId, followingId] = store.units.map(unit => unit.id);
+  let regularReviews = 0;
+  let mergeReviews = 0;
+  let mergedDrafts = 0;
+  const { jobs } = await finish(store, { ...mock,
+    redactar: async input => {
+      if (input.mergeWith) {
+        assert.equal(regularReviews, 3, "Dos rechazos y un 429 intermedio");
+        assert.equal(input.previousLesson, undefined);
+        mergedDrafts += 1;
+      }
+      return mock.redactar(input);
+    },
+    revisar: async input => {
+      if (!input.mergeWith) {
+        regularReviews += 1;
+        if (regularReviews === 2) throw tooManyRequests();
+        return rejection();
+      }
+      mergeReviews += 1;
+      const checkpoint = store.drafts.get(currentId!) as { corrections: number; next: string };
+      assert.equal(checkpoint.corrections, 2);
+      assert.equal(checkpoint.next, "review");
+      if (mergeReviews === 1) throw new DOMException("Timeout simulado", "TimeoutError");
+      return rejection();
+    },
+  });
+  assert.equal(regularReviews, 3);
+  assert.equal(mergeReviews, 2);
+  assert.equal(mergedDrafts, 1);
+  assert.equal(course.status, "partial");
+  assert.ok(course.error!.includes(WRITE.objective));
+  assert.deepEqual(store.units.map(unit => [unit.id, unit.status]), [
+    [approvedId, "ready"], [currentId, "failed"], [followingId, "failed"],
+  ]);
+  assert.ok(jobs.every(job => job.type === "plan" || (job.type === "unit" && job.unitId === currentId)));
+});
+
+test("reiniciar después de cada escritura de la fusión conserva borradores, dos rechazos e índice", async t => {
+  let interrupted = 0;
+  for (let writes = 1; ; writes += 1) {
+    const { store, course, mock } = setup(t);
+    const [first, , third] = store.units.map(unit => unit.id);
+    let regularReviews = 0;
+    let mergedDrafts = 0;
+    const agents: Agents = { ...mock,
+      redactar: async input => { if (input.mergeWith) mergedDrafts += 1; return mock.redactar(input); },
+      revisar: async input => {
+        if (input.title === READ.title && !input.mergeWith) { regularReviews += 1; return rejection(); }
+        return approval;
+      },
+    };
+    let left = writes;
+    let died = false;
+    const server = startServer(store, agents, { retryDelayMs: () => 0, override: ({ units, courses, queue }) => {
+      const fatal = <A extends unknown[], R>(write: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+        const result = await write(...args);
+        if (--left > 0) return result;
+        died = true;
+        server.stop();
+        return new Promise<never>(() => {});
+      };
+      return { units: { ...units, saveDraft: fatal(units.saveDraft), publish: fatal(units.publish) },
+        courses: { ...courses, settle: fatal(courses.settle) }, queue: { enqueue: fatal(queue.enqueue) } };
+    } });
+    await until(() => died || store.finished);
+    if (died) { interrupted += 1; await finish(store, agents); }
+    assert.equal(regularReviews, 2);
+    assert.equal(mergedDrafts, 1);
+    assert.equal(course.status, "ready");
+    assert.equal(course.lessonCount, 2);
+    assert.deepEqual(store.units.map(unit => [unit.id, unit.position]), [[first, 1], [third, 2]]);
+    assert.equal(store.saved.length, 2);
+    if (!died) break;
+  }
+  assert.ok(interrupted > 10);
 });
