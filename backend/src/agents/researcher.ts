@@ -37,6 +37,10 @@ export async function investigarTemario(input: CourseResearchInput, options: Age
 Ejecuta Parallel Search una vez para buscar temarios, mapas de conceptos y prerrequisitos
 del tema y nivel recibidos. Prioriza programas universitarios, manuales oficiales y fuentes
 primarias; recupera fragmentos que permitan decidir qué enseñar y en qué orden.
+Además del temario, recupera explicaciones sustantivas de los conceptos de entrada del nivel pedido:
+definiciones, reglas, un ejemplo mínimo y límites necesarios para practicar la primera habilidad.
+No basta con listas de temas o enlaces: los fragmentos deben contener esas explicaciones. Esto permitirá
+redactar la primera lección sin otra búsqueda cuando la evidencia cubra su objetivo completo.
 Respeta el alcance exacto: una pregunta puntual no debe convertirse en una materia completa.
 Para una materia amplia busca sus bloques fundamentales y relaciones; para intermediate o
 advanced busca los conocimientos previos y las aplicaciones propias de ese nivel.

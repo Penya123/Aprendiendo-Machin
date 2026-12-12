@@ -1,7 +1,8 @@
-import { createCourseRequestSchema, planSchema, type Plan } from "@deskathon/contracts";
+import { createCourseRequestSchema, planSchema } from "@deskathon/contracts";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { agentSettings, type AgentOptions } from "./model";
+import { firstLessonEvidenceSchema, type PlannedCourse } from "./first-lesson-evidence";
 import { plannerInstructions } from "./prompts/planner";
 import { evidenceSourcesSchema, lessonInputSchema } from "./types";
 
@@ -10,15 +11,17 @@ export const coursePlanInputSchema = createCourseRequestSchema.extend({
 });
 export type CoursePlanInput = z.input<typeof coursePlanInputSchema>;
 
-export async function planearCurso(input: CoursePlanInput, options: AgentOptions = {}): Promise<Plan> {
+export async function planearCurso(input: CoursePlanInput, options: AgentOptions = {}): Promise<PlannedCourse> {
   const context = coursePlanInputSchema.parse(input);
   const { output } = await generateText({
     ...agentSettings(options),
     instructions: plannerInstructions,
     prompt: JSON.stringify({ ...context,
-      sources: context.sources.map(({ ref, title, url, excerpts }) => ({ ref, title, url, excerpts })),
+      sources: context.sources.map(({ ref, title, url, excerpts }) => ({ ref, title, url,
+        excerpts: excerpts.map((text, excerptIndex) => ({ excerptIndex, text })),
+      })),
     }),
-    output: Output.object({ schema: planSchema }),
+    output: Output.object({ schema: planSchema.extend({ firstLessonEvidence: firstLessonEvidenceSchema.nullable() }) }),
   });
   const plan = planSchema.parse(output);
   // Los límites coinciden con la entrada que después recibirán los agentes de cada unidad.
@@ -30,5 +33,5 @@ export async function planearCurso(input: CoursePlanInput, options: AgentOptions
     || unique(plan.units.map((unit) => unit.objective)) !== plan.units.length) {
     throw new Error("El plan repite títulos u objetivos; necesita unidades específicas y distintas.");
   }
-  return plan;
+  return { ...plan, firstLessonEvidence: output.firstLessonEvidence };
 }

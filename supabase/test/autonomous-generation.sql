@@ -111,3 +111,31 @@ select pg_temp.check(pg_temp.rejects(format('select pg_temp.publish(%L, %L)', pg
 select pg_temp.check(pg_temp.publish(pg_temp.unit('Anterior', 2)), 'Publica la lección retomada');
 select pg_temp.check((select lesson_markdown = 'Aprobada 3' from public.units where id = pg_temp.unit('Anterior', 3)), 'La 3 sigue intacta');
 reset role;
+
+\ir ../migrations/0005_first_lesson_evidence.sql
+select pg_temp.check(not has_table_privilege('authenticated','public.course_research','select'), 'Investigación solo servidor');
+select pg_temp.check(not has_table_privilege('anon','public.course_research','select'), 'Investigación privada para anon');
+select pg_temp.check((select relrowsecurity from pg_class where oid='public.course_research'::regclass), 'RLS de investigación');
+select pg_temp.check(not has_function_privilege('authenticated','public.save_course_plan_with_evidence(uuid,jsonb,jsonb)','execute'), 'RPC solo servidor');
+insert into public.courses(id,user_id,topic) values
+ ('20000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000001','Evidencia inicial'),
+ ('20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','Rollback evidencia');
+insert into public.course_research values ('20000000-0000-4000-8000-000000000005', jsonb_build_object('searchIds',jsonb_build_array('inicial'),'sources',pg_temp.sources()));
+select public.save_course_plan_with_evidence('20000000-0000-4000-8000-000000000005',
+ '{"title":"Inicial","summary":"S","units":[{"title":"Primera","objective":"O1"},{"title":"Segunda","objective":"O2"}]}',
+ (select research from public.course_research where course_id='20000000-0000-4000-8000-000000000005'));
+select pg_temp.check((select state->>'next'='draft' and state->'research'->'searchIds'='["inicial"]'::jsonb
+ from public.unit_drafts where unit_id=pg_temp.unit('Evidencia inicial',1)), 'Primera salta búsqueda con checkpoint atómico');
+select pg_temp.check((select count(*)=0 from public.course_research), 'Investigación consumida en transacción');
+select pg_temp.check((select count(*)=0 from public.unit_drafts where unit_id=pg_temp.unit('Evidencia inicial',2)), 'No reutiliza evidencia para otras lecciones');
+select public.save_course_plan_with_evidence('20000000-0000-4000-8000-000000000005',
+ '{"title":"Reintento","summary":"S","units":[{"title":"Otra","objective":"O3"}]}',null);
+select pg_temp.check((select title='Inicial' and lesson_count=2 from public.courses where topic='Evidencia inicial'), 'Reintento conserva plan y total');
+select pg_temp.check((select state->>'next'='draft' from public.unit_drafts where unit_id=pg_temp.unit('Evidencia inicial',1)), 'Reintento conserva semilla');
+select pg_temp.check(pg_temp.rejects($q$ select public.save_course_plan_with_evidence('20000000-0000-4000-8000-000000000006',
+ '{"title":"T","summary":"S","units":[{"title":"Primera","objective":"O1"}]}','{"sources":[],"searchIds":[]}') $q$), 'Evidencia inválida aborta');
+select pg_temp.check((select lesson_count is null from public.courses where topic='Rollback evidencia'), 'Rollback del total');
+select pg_temp.check((select count(*)=0 from public.units where course_id='20000000-0000-4000-8000-000000000006'), 'Rollback del índice');
+select public.save_course_plan_with_evidence('20000000-0000-4000-8000-000000000006',
+ '{"title":"T","summary":"S","units":[{"title":"Primera","objective":"O1"}]}',null);
+select pg_temp.check((select count(*)=0 from public.unit_drafts where unit_id=pg_temp.unit('Rollback evidencia',1)), 'Sin evidencia sigue búsqueda específica');
