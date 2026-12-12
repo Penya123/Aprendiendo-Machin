@@ -52,6 +52,7 @@ test("la actividad no vuelve a mostrar diagnósticos, números de lección ni es
   const html = renderToStaticMarkup(createElement(GenerationProgress, { course: { ...partial, status: "generating" } }));
   assert.doesNotMatch(html, /Curso parcial|5 de 6|Objetivo sin cubrir/);
   assert.match(html, /Preparando contenido/);
+  assert.doesNotMatch(html, /Investigador|Diseñador|Revisor|Sistema|<time|<li /, "Una sola frase, sin agentes ni horas");
   assert.doesNotMatch(renderToStaticMarkup(createElement(ExportToDeska, { courseId: "course" })), /de 6|parcial|Parcial/);
 });
 

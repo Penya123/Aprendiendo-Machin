@@ -171,7 +171,7 @@ Un archivero frío y metódico: grises acero, azul tinta y un único rojo de sel
 
 ### Secondary
 - **Cajón azul tinta** (#1f2a44; oscuro #1b2742): la barra del sitio, el cajón de la portada y el frente del cajón del curso. Su variante **azul claro** (#2a3859) es el hover sobre el cajón. Texto sobre él en **tinta de cajón** (#e8ecf4) y **tinta de cajón tenue** (#a9b4c9), iguales en ambos temas.
-- **Renglón azul** (#cfdaeb; oscuro #243350): los renglones de la ficha (cada 2.25rem) y los divisores entre filas de la tarjeta de préstamo y de actividad.
+- **Renglón azul** (#cfdaeb; oscuro #243350): los renglones de la ficha (cada 2.25rem) y los divisores entre filas de la tarjeta de préstamo.
 
 ### Neutral
 - **Suelo de archivero** (#e6e9ee; oscuro #0d121b): fondo de página.
@@ -210,7 +210,7 @@ Todas se cargan con `next/font` en `src/app/layout.tsx`. Los titulares usan `tex
 - **Sello** (Courier Prime 700, 0.8rem, 1.1, 0.06em, mayúsculas): solo `.sello`.
 
 ### Named Rules
-**The Máquina de Escribir Rule.** Courier Prime solo para lo que se teclea en una ficha: clasificación (`PC`, `PC.2`, «PC.1 a PC.3»), fechas, horas de la actividad, refs `[S1]`, contadores («1 de 2»), cabeceras de columna de la tarjeta de préstamo, pestañas de cursos y el campo del tema. Nunca para titulares, párrafos ni botones.
+**The Máquina de Escribir Rule.** Courier Prime solo para lo que se teclea en una ficha: clasificación (`PC`, `PC.2`, «PC.1 a PC.3»), fechas, refs `[S1]`, contadores («1 de 2»), cabeceras de columna de la tarjeta de préstamo, pestañas de cursos y el campo del tema. Nunca para titulares, párrafos ni botones.
 
 **The Mayúsculas del Sello Rule.** Las mayúsculas existen solo dentro de `.sello`, porque son las del sello de goma real; ningún rótulo, botón ni titular va en mayúsculas.
 
@@ -221,7 +221,7 @@ Contenedor de `max-w-6xl` (72rem) con márgenes de 16px y 24px desde `sm`. La p�
 - **Fichas:** relleno de 20px en móvil y 32px desde `sm`; la lección larga sube a 40px. La cabecera de ficha usa 16px arriba y 10px abajo.
 - **Renglones:** 36px (2.25rem); el texto sobre renglones fija `line-height: 2.25rem` para caer en la línea.
 - **Columnas por contenedor:** el curso pasa a dos columnas (`1fr | 22rem`) con container query `@4xl`; la lección a `1fr | 19rem` con `@5xl`; la portada a `18rem | 1fr` en `lg`.
-- **Lo fijo:** solo columnas laterales de consulta: el índice «En esta lección» (`@5xl:sticky`, top 24px) y la tarjeta de actividad del curso (`@4xl:sticky`). La barra del sitio no es fija.
+- **Lo fijo:** solo columnas laterales de consulta: el índice «En esta lección» (`@5xl:sticky`, top 24px) y, mientras se prepara un curso, la barra de carga al pie de la ventana (`.barra-carga`). La barra del sitio no es fija.
 - **Índice de fichas:** pestañas escalonadas como guías de fichero; la pestaña de la ficha *i* se desplaza `(i mod n) × (100% / n)`, con *n* = número de lecciones (máx. 4).
 - Objetivos táctiles de al menos 44px (`min-h-11`).
 
@@ -253,7 +253,7 @@ Tacto de tecla: suben 1px al pasar el cursor y bajan 1px al pulsar (0.15s, `cubi
 - **Foco:** anillo de 2px en rojo de sello con 2px de separación, global en `:focus-visible`.
 
 ### Ficha
-La unidad de todo. Cartulina, borde de línea de 1px, radio de 6px y sombra de ficha. Cuando lleva datos, abre con `.ficha-cabecera`: una franja con los datos a máquina (clasificación a la izquierda en rojo, contexto a la derecha en tinta tenue) cerrada por la raya roja de 2px. Variantes: ficha de lección (cabecera con `PC.n`), ficha bibliográfica (ref en rojo y dominio), pregunta del quiz (contador «1 de 2»), tarjeta de préstamo y de actividad (filas separadas por renglón azul, hora a máquina en rojo) y ficha de práctica (borde completo de 2px en rojo de sello, cabecera con tinte suave y el sello «Práctica»).
+La unidad de todo. Cartulina, borde de línea de 1px, radio de 6px y sombra de ficha. Cuando lleva datos, abre con `.ficha-cabecera`: una franja con los datos a máquina (clasificación a la izquierda en rojo, contexto a la derecha en tinta tenue) cerrada por la raya roja de 2px. Variantes: ficha de lección (cabecera con `PC.n`), ficha bibliográfica (ref en rojo y dominio), pregunta del quiz (contador «1 de 2»), tarjeta de préstamo (filas separadas por renglón azul, hora a máquina en rojo) y ficha de práctica (borde completo de 2px en rojo de sello, cabecera con tinte suave y el sello «Práctica»).
 
 ### Cajón
 Marco azul tinta de 14px de radio que contiene fichas. En la portada, las pestañas de tus cursos asoman detrás y la ficha nueva sube al frente. En el curso, es el frente con el título, el resumen, el botón principal y un portaetiquetas (ficha con la clasificación a 3.2rem, la raya roja y el rango «PC.1 a PC.3») con su tirador.
