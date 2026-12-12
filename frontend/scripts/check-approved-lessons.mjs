@@ -26,8 +26,6 @@ async function call(path, body, method = body === undefined ? "GET" : "POST") {
 }
 const command = (path, body, method) => call(`/session/${session}${path}`, body, method);
 const js = (script, ...args) => command("/execute/sync", { script, args });
-const element = async selector => (await command("/element", { using: "css selector", value: selector }))["element-6066-11e4-a52e-4f735466cecf"];
-const click = async selector => command(`/element/${await element(selector)}/click`, {});
 async function until(script) {
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
@@ -75,7 +73,7 @@ try {
   const cards = 'document.querySelector("#index-heading").closest("section").querySelectorAll("li")';
   assert.equal(await js(`return ${cards}.length`), 0, "Sin fichas mientras no hay aprobación");
   assert.equal(await js(`return document.querySelectorAll('a[href*="/units/"]').length`), 0);
-  assert.ok(await js('return document.body.textContent.includes("Revisor apruebe cada lección")'));
+  assert.ok(await js('return document.body.textContent.includes("Preparando el plan del curso")'));
   const changeElapsed = async milliseconds => js(`const key="aprendiendo:demo:v2";
     const state=JSON.parse(localStorage.getItem(key)); state[arguments[0]].createdAt=Date.now()-arguments[1];
     localStorage.setItem(key,JSON.stringify(state));`, courseId, milliseconds);
@@ -84,25 +82,31 @@ try {
   await until(`return ${cards}.length === 1`);
   assert.equal(await js(`return ${cards}[0].querySelector("a").getAttribute("href")`), `/courses/${courseId}/units/${courseId}-u1`);
   assert.equal(await js(`return ${cards}.length`), 1);
-  assert.equal(await js('return document.querySelector("#course-progress").value'), 1);
-  assert.ok(await js('return document.body.textContent.includes("La lección 1 ya está lista")'));
+  assert.equal(await js('return document.querySelector("#course-progress").hasAttribute("value")'), false);
+  assert.ok(await js('return document.body.textContent.includes("1 lección disponible")'));
   await screenshot("first-approved");
   await changeElapsed(120000);
   await until(`return ${cards}.length === 3`);
-  assert.equal(await js('return document.querySelector("#course-progress").value'), 3);
+  assert.equal(await js('return document.querySelector("#course-progress")'), null);
+  assert.ok(await js('return document.querySelector("header.cajon").textContent.includes("3 lecciones disponibles")'));
   const expected = [1,2,3].map(i => `/courses/${courseId}/units/${courseId}-u${i}`);
   assert.deepEqual(await js(`return Array.from(${cards}).map(li => li.querySelector("a").getAttribute("href"))`), expected);
   await command("/refresh", {});
   await until(`return !!document.querySelector("#index-heading") && ${cards}.length === 3`);
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 768, 390]) {
     await bidi("browsingContext.setViewport", { context, viewport: { width, height: 1000 } });
     assert.equal(await js("return document.documentElement.scrollWidth > innerWidth + 1"), false);
     await screenshot(`approved-${width}`);
   }
+  assert.ok(await js('return !/Curso completo|Curso parcial|Lección [0-9]|[0-9] de [0-9]/i.test(document.body.textContent)'));
+  await command("/url", { url: `${base}/courses/${courseId}/units/${courseId}-u1` });
+  await until(`return !!document.querySelector('nav[aria-label="Otras lecciones"]')`);
+  assert.ok(await js('return !/PC\\.[0-9]|Lección [0-9]|[0-9] de [0-9]/.test(document.querySelector("header.ficha").textContent)'));
+  assert.ok(await js(`return !!document.querySelector('nav[aria-label="Otras lecciones"] a')`));
   report.push({ simulated: true, initialCards: 0, automaticallyAdded: 1, finalCards: 3, reloaded: true });
   console.log("OK: solo fichas aprobadas, progreso general, aparición automática, orden y recarga.");
   assert.deepEqual(browserErrors, []);
-  await writeFile(`${artifacts}/report.json`, JSON.stringify({ report, widths: [1440, 390], browserErrors }, null, 2), { mode: 0o600 });
+  await writeFile(`${artifacts}/report.json`, JSON.stringify({ report, widths: [1440, 768, 390], browserErrors }, null, 2), { mode: 0o600 });
   console.log(`Capturas e informe: ${artifacts}`);
 } finally {
   if (socket) socket.close();
