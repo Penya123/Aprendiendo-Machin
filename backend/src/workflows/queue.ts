@@ -19,7 +19,7 @@ export type JobHandler = (job: Job, delivery: { lastAttempt: boolean }) => Promi
 
 export const MAX_ATTEMPTS = 2;
 
-/** Cola en memoria para desarrollo. En AWS la reemplaza SQS con la misma interfaz. */
+/** Cola en memoria usada en local y en el proceso único de EC2 (src/local.ts). */
 export function createLocalQueue(handler: JobHandler, { concurrency = 3, idPrefix = "local-" } = {}): JobQueue {
   const pending: { job: Job; attempt: number; key: string }[] = [];
   const activeIds = new Map<string, string>();
