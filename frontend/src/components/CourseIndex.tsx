@@ -22,13 +22,12 @@ export function CourseIndex({ courseId, topic, units }: {
             className="dato relative z-10 -mb-px inline-block rounded-t-md border border-b-0 border-line bg-surface px-4 pt-1.5 pb-1 text-sello"
             style={{ marginInlineStart: `calc(${i % columns} * (100% / ${columns}))` }}
           >
-            {callNumber(topic, unit.position)}
+            {callNumber(topic)}
           </span>
         );
         const body = (
           <span className="flex items-start gap-4 px-5 py-4 sm:px-6">
             <span className="min-w-0 flex-1">
-              <span className="visually-hidden">Lección {unit.position}: </span>
               <span className="heading block text-[1.35rem] group-hover:text-sello">
                 {unit.title}
               </span>

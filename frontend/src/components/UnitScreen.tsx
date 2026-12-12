@@ -8,11 +8,11 @@ import type { CourseResponse, CreateQuizAttemptResponse, UnitResponse } from "@/
 import { isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
 import { CitationList } from "./CitationList";
-import { canOpenUnit } from "./CourseIndex";
+import { LessonNavigation } from "./LessonNavigation";
 import { ErrorState } from "./ErrorState";
 import { ReconnectNotice } from "./ReconnectNotice";
 import { ExerciseCard } from "./ExerciseCard";
-import { AlertIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
+import { AlertIcon, ChevronLeftIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { QuizForm } from "./QuizForm";
 import { ReinforcementCard } from "./ReinforcementCard";
@@ -24,7 +24,7 @@ const unitNeedsPolling = (unit: UnitResponse) =>
   isInProgress(unit.status) || unit.reinforcements.some((r) => isInProgress(r.status));
 
 const courseNeedsPolling = (course: CourseResponse) =>
-  isInProgress(course.status) || course.units.some((u) => isInProgress(u.status));
+  isInProgress(course.status);
 
 export function UnitScreen({ params }: { params: Promise<{ courseId: string; unitId: string }> }) {
   const { courseId, unitId } = use(params);
@@ -34,11 +34,8 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
 
   if (error && !unit) return <ErrorState error={error} onRetry={refresh} />;
   if (!unit) return <UnitSkeleton />;
+  if (unit.status !== "ready") return <UnitPending unit={unit} courseId={courseId} />;
 
-  const total = course?.units.length || course?.lessonCount;
-  const prev = course?.units.find((u) => u.position === unit.position - 1);
-  const next = course?.units.find((u) => u.position === unit.position + 1);
-  const readable = unit.status === "ready";
   const sourceRefs = unit.sources.map((s) => s.ref);
 
   function handleGraded(response: CreateQuizAttemptResponse) {
@@ -87,11 +84,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
       {/* Cabecera de la ficha: clasificación, título y objetivo bajo la raya roja */}
       <header className="ficha sube mt-3 overflow-hidden">
         <div className="ficha-cabecera flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 pt-4 pb-2.5 sm:px-8">
-          <span className="dato text-sello">{course ? callNumber(course.topic, unit.position) : `Lección ${unit.position}`}</span>
-          <span className="dato text-ink-muted">
-            Lección {unit.position}
-            {total ? ` de ${total}` : ""}
-          </span>
+          <span className="dato text-sello">{course ? callNumber(course.topic) : "Lectura"}</span>
         </div>
         <div className="px-5 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-7">
           <h1 className="heading text-[clamp(2rem,1.4rem+2.4vw,3.1rem)] leading-[1.1]">{unit.title}</h1>
@@ -111,18 +104,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
         </div>
       </header>
 
-      {!readable ? (
-        <UnitPending unit={unit} courseId={courseId} />
-      ) : (
-        <div className="mt-10 @container">
-          {unit.status === "needs_review" && (
-            <p className="mb-8 flex max-w-3xl items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-warning">
-              <AlertIcon className="mt-1 shrink-0" />
-              Algunas afirmaciones de esta lección no quedaron respaldadas tras la revisión automática. Contrasta con
-              las fuentes antes de confiar en ellas.
-            </p>
-          )}
-
+      <div className="mt-10 @container">
           <div className="grid gap-12 @5xl:grid-cols-[minmax(0,1fr)_19rem] @5xl:gap-16">
             <div className="min-w-0 space-y-14">
               {unit.lessonMarkdown && (
@@ -182,42 +164,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
                 </Section>
               )}
 
-              <nav aria-label="Otras lecciones" className="grid gap-3 border-t border-line pt-8 sm:grid-cols-2">
-                {prev && canOpenUnit(prev) ? (
-                  <Link
-                    href={`/courses/${courseId}/units/${prev.id}`}
-                    transitionTypes={["nav-back"]}
-                    className="ficha group flex items-center gap-3 px-4 py-3 transition-[translate,border-color] hover:-translate-y-0.5 hover:border-line-strong"
-                  >
-                    <ChevronLeftIcon className="shrink-0 text-ink-muted group-hover:text-sello" />
-                    <span className="min-w-0">
-                      <span className="block text-sm text-ink-muted">Lección anterior</span>
-                      <span className="font-bold text-ink group-hover:text-sello">{prev.title}</span>
-                    </span>
-                  </Link>
-                ) : (
-                  <span className="hidden sm:block" />
-                )}
-                {next &&
-                  (canOpenUnit(next) ? (
-                    <Link
-                      href={`/courses/${courseId}/units/${next.id}`}
-                      transitionTypes={["nav-forward"]}
-                      className="group flex items-center justify-end gap-3 rounded-lg bg-sello px-4 py-3 text-end text-sello-ink shadow-[0_2px_0_light-dark(#7d1612,#a3231f)] transition-[background-color,translate] hover:-translate-y-0.5 hover:bg-sello-hover"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm opacity-90">Siguiente lección</span>
-                        <span className="font-bold">{next.title}</span>
-                      </span>
-                      <ChevronRightIcon className="shrink-0" />
-                    </Link>
-                  ) : (
-                    <p className="flex items-center gap-2 text-ink-muted sm:justify-end">
-                      <Spinner label="Preparando la siguiente lección" />
-                      La lección {next.position} se está preparando…
-                    </p>
-                  ))}
-              </nav>
+              <LessonNavigation course={course} unitId={unitId} />
             </div>
 
             <aside className="space-y-10">
@@ -249,8 +196,7 @@ export function UnitScreen({ params }: { params: Promise<{ courseId: string; uni
 
             </aside>
           </div>
-        </div>
-      )}
+      </div>
     </>
   );
 }
@@ -289,7 +235,7 @@ function UnitPending({ unit, courseId }: { unit: UnitResponse; courseId: string 
       <div role="alert" className="mt-10 max-w-3xl rounded-lg border border-danger/40 bg-danger-soft p-5 text-danger">
         <p className="flex items-center gap-2 font-bold">
           <AlertIcon />
-          No se pudo generar esta lección.
+          Esta lectura no está disponible.
         </p>
         <Link href={`/courses/${courseId}`} className="mt-3 inline-block text-sm font-bold underline">
           Volver al índice del curso
