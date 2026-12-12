@@ -42,3 +42,13 @@ test("el fragmento que objetó el Revisor llega al Diseñador", async () => {
   } }, { model });
   assert.ok(JSON.stringify(model.doGenerateCalls[0]!.prompt).includes("todo puntero ocupa 8 bytes"));
 });
+
+test("Diseñador y Revisor separan requisitos accesorios de conceptos esenciales en índices antiguos", async () => {
+  for (const agent of ["designer", "reviewer"] as const) {
+    const prompt = await sentBy({ compact: true }, agent);
+    assert.match(prompt, /requisitos accesorios/);
+    assert.match(prompt, /no reescribas ni reemplaces el objetivo/);
+    assert.match(prompt, /No declares cubierto un objetivo que perdió una parte esencial/);
+    assert.match(prompt, /efecto sobre el oro/);
+  }
+});
