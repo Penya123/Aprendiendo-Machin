@@ -60,16 +60,16 @@ test("genera las lecciones de una en una y en orden", async (t) => {
   assert.equal(order.length, 3);
 });
 
-test("una lección que agota sus intentos técnicos cierra el curso sin arrancar las siguientes", async (t) => {
+test("cada lección agota sus intentos técnicos y el curso se cierra al terminar todas", async (t) => {
   let calls = 0;
   const { course, units, jobs } = await runCourse(t, () => ({
     redactar: async () => { calls += 1; throw new Error("modelo caído"); },
   }));
-  assert.equal(calls, 5);
+  assert.equal(calls, 15);
   assert.equal(course.status, "failed");
   assert.match(course.error!, /Qué es un puntero.*problema técnico/);
   assert.deepEqual(units.map((unit) => unit.status), ["failed", "failed", "failed"]);
-  assert.deepEqual([...new Set(jobs.flatMap((job) => (job.type === "unit" ? job.unitId : [])))], [units[0]!.id]);
+  assert.deepEqual([...new Set(jobs.flatMap((job) => (job.type === "unit" ? job.unitId : [])))], units.map(unit => unit.id));
 });
 
 test("genera las tres lecciones y cierra el curso", async (t) => {
@@ -154,7 +154,7 @@ test("un fallo pasajero se reintenta; uno permanente cierra el curso como parcia
   assert.equal(course.status, "partial");
   assert.deepEqual(units.map((unit) => unit.status), ["ready", "ready", "failed"]);
   assert.ok(events.includes("retry: Reintentando la lección 1"));
-  assert.ok(events.includes("error: Curso terminado con las lecciones aprobadas"));
+  assert.ok(events.includes("save: Curso terminado con objetivos sin cubrir"));
   assert.ok(events.every((event) => !event.includes("modelo caído")));
 });
 

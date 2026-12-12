@@ -52,3 +52,17 @@ test("Diseñador y Revisor separan requisitos accesorios de conceptos esenciales
     assert.match(prompt, /efecto sobre el oro/);
   }
 });
+
+test("los conceptos anteriores sin cubrir llegan al Diseñador y al Revisor dentro de la llamada existente", async () => {
+  const uncoveredObjectives = ["Distinguir una dirección del valor apuntado."];
+  for (const agent of ["designer", "reviewer"] as const) {
+    const model = jsonModel(agent === "designer" ? draftOutput(supportedLesson) : approval);
+    const context = { ...lessonInput, sources, uncoveredObjectives };
+    if (agent === "designer") await redactarLeccion(context, { model });
+    else await revisarLeccion({ ...context, lesson: supportedLesson }, { model });
+    const request = JSON.stringify(model.doGenerateCalls[0]!.prompt);
+    assert.ok(request.includes(uncoveredObjectives[0]!));
+    assert.match(request, /prerrequisitos/);
+    assert.equal(model.doGenerateCalls.length, 1);
+  }
+});

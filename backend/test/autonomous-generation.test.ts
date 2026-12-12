@@ -200,7 +200,7 @@ test("un reinicio a media fusión la retoma sin volver a empezar la lección", a
   assert.equal(course.lessonCount, 2);
 });
 
-test("sin evidencia cierra el curso, registra el objetivo y no arranca las posteriores", async (t) => {
+test("sin evidencia falla cada unidad e intenta las posteriores", async (t) => {
   const { store, course, mock } = setup(t);
   const titles = new Set<string>();
   const { agents } = watched(store, { ...mock,
@@ -217,7 +217,7 @@ test("sin evidencia cierra el curso, registra el objetivo y no arranca las poste
   assert.ok(course.error!.includes(WRITE.objective));
   assert.ok(store.units[1]!.error!.includes(WRITE.objective));
   assert.ok(store.events.some((event) => event.step === "error" && event.message.includes(WRITE.objective)));
-  assert.equal(jobs.some((job) => job.type === "unit" && job.unitId === store.units[2]!.id), false);
+  assert.equal(jobs.some((job) => job.type === "unit" && job.unitId === store.units[2]!.id), true);
   assert.ok(titles.has(ARRAYS.title), "Antes de rendirse intentó fusionar con la siguiente");
 });
 
@@ -250,8 +250,8 @@ test("una fusión rechazada tampoco deja estados colgados ni altera el índice",
     },
     revisar: async () => { reviews += 1; return rejection(); },
   });
-  assert.equal(reviews, 3, "Dos revisiones separadas y una única revisión de la fusión");
-  assert.equal(mergedDrafts, 1);
+  assert.equal(reviews, 8, "Cada unidad tiene dos revisiones y las dos primeras intentan fusión");
+  assert.equal(mergedDrafts, 2);
   assert.equal(course.status, "failed");
   assert.equal(course.lessonCount, 3);
   assert.deepEqual(store.units.map((unit) => unit.status), ["failed", "failed", "failed"]);
@@ -291,6 +291,7 @@ test("429 en la segunda revisión y timeout de fusión retoman ese paso sin otra
       return mock.redactar(input);
     },
     revisar: async input => {
+      if (input.title === ARRAYS.title) return approval;
       if (!input.mergeWith) {
         regularReviews += 1;
         if (regularReviews === 2) throw tooManyRequests();
@@ -310,9 +311,9 @@ test("429 en la segunda revisión y timeout de fusión retoman ese paso sin otra
   assert.equal(course.status, "partial");
   assert.ok(course.error!.includes(WRITE.objective));
   assert.deepEqual(store.units.map(unit => [unit.id, unit.status]), [
-    [approvedId, "ready"], [currentId, "failed"], [followingId, "failed"],
+    [approvedId, "ready"], [currentId, "failed"], [followingId, "ready"],
   ]);
-  assert.ok(jobs.every(job => job.type === "plan" || (job.type === "unit" && job.unitId === currentId)));
+  assert.ok(jobs.every(job => job.type === "plan" || (job.type === "unit" && [currentId, followingId].includes(job.unitId))));
 });
 
 test("reiniciar después de cada escritura de la fusión conserva borradores, dos rechazos e índice", async t => {

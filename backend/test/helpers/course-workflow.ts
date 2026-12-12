@@ -57,7 +57,7 @@ export async function runConcurrentCourses(agents: Agents, inputs: { topic: stri
     };
     return {
       events: { add: async (event) => { await events.add(event); await onEvent(event); } },
-      courses: { ...courses, fail: closing(courses.fail), close: closing(courses.close), settle: closing(courses.settle) },
+      courses: { ...courses, fail: closing(courses.fail), settle: closing(courses.settle) },
     };
   } });
   await done;

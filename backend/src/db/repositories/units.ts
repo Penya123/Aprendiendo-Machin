@@ -179,6 +179,11 @@ export function createUnitRepository(db: SupabaseClient) {
       unwrap(await db.from("units").update({ revision_round: revisionRound }).eq("id", unitId));
     },
 
+    /** Marca solo esta lección como fallida, sin cerrar el curso ni tocar la siguiente. */
+    async fail(unitId: string, reason: string): Promise<boolean> {
+      return unwrap(await db.rpc("fail_lesson", { p_unit_id: unitId, p_reason: reason }));
+    },
+
     /**
      * Publica la lección aprobada en una transacción, con la fusión si la hay.
      * false si ya estaba publicada o el curso se cerró.

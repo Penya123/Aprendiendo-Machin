@@ -1,4 +1,4 @@
-import { advanceCourse, closeCourse, generateUnit, planCourse, technicalReason, type WorkflowDeps as CourseWorkflowDeps } from "./generate-course";
+import { advanceCourse, failUnit, generateUnit, planCourse, technicalReason, type WorkflowDeps as CourseWorkflowDeps } from "./generate-course";
 import { generateReinforcement, type ReinforcementWorkflowDeps } from "./generate-reinforcement";
 import type { Delivery, Job } from "./queue";
 
@@ -55,8 +55,8 @@ async function closeAsFailed(job: Job, deps: WorkflowDeps): Promise<void> {
   }
   const unit = await units.findForWorkflow(job.unitId);
   if (!unit) return;
-  if (unit.status === "ready") return advanceCourse(unit.courseId, deps);
-  await closeCourse(unit, technicalReason(unit), deps);
+  if (unit.status === "ready" || unit.status === "failed") return advanceCourse(unit.courseId, deps);
+  await failUnit(unit, technicalReason(unit), deps);
 }
 
 async function announceRetry(job: Job, { units, reinforcements, events }: WorkflowDeps): Promise<void> {
