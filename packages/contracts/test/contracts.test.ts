@@ -76,6 +76,11 @@ test("las citas apuntan a fuentes de la unidad", () => {
 
 test("las entradas inválidas se rechazan", () => {
   assert.equal(createCourseRequestSchema.parse({ topic: "  Punteros en C " }).topic, "Punteros en C");
+  assert.equal(createCourseRequestSchema.parse({ topic: "Punteros en C" }).level, "beginner");
+  for (const level of ["beginner", "intermediate", "advanced"]) {
+    assert.equal(createCourseRequestSchema.parse({ topic: "Punteros en C", level }).level, level);
+  }
+  assert.equal(createCourseRequestSchema.safeParse({ topic: "Punteros en C", level: "experto" }).success, false);
   assert.ok(!createCourseRequestSchema.safeParse({ topic: "   " }).success);
   assert.ok(!createCourseRequestSchema.safeParse({ topic: "a".repeat(201) }).success);
   const answer = attemptRequestFixture.answers[0]!;

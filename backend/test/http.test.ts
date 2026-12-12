@@ -8,7 +8,7 @@ import type { Job } from "../src/workflows/queue";
 const COURSE_ID = unitReadyFixture.courseId;
 
 function setup(overrides: Partial<AppDeps> = {}) {
-  const calls = { created: [] as string[][], failed: [] as string[], jobs: [] as Job[] };
+  const calls = { created: [] as Parameters<AppDeps["courses"]["create"]>[], failed: [] as string[], jobs: [] as Job[] };
   const app = createApp({
     verifyToken: async (token) => (token === "valido" ? "user-1" : null),
     corsOrigins: ["https://app.test"],
@@ -38,8 +38,21 @@ test("crear un curso responde 202 y encola su plan", async () => {
   const response = await request("/api/courses", post('{"topic":"  Punteros en C "}'));
   assert.equal(response.status, 202);
   assert.deepEqual(await response.json(), { courseId: COURSE_ID });
-  assert.deepEqual(calls.created, [["user-1", "Punteros en C"]]);
+  assert.deepEqual(calls.created, [["user-1", "Punteros en C", "beginner"]]);
   assert.deepEqual(calls.jobs, [{ type: "plan", courseId: COURSE_ID }]);
+});
+
+test("acepta y transmite los tres niveles; rechaza valores inválidos antes de crear un curso", async () => {
+  const { calls, request } = setup();
+  for (const level of ["beginner", "intermediate", "advanced"]) {
+    assert.equal((await request("/api/courses", post(JSON.stringify({ topic: "Probabilidad", level })))).status, 202);
+    assert.equal(calls.created.at(-1)![2], level);
+  }
+  for (const level of ["experto", "", null, 2]) {
+    assert.equal((await request("/api/courses", post(JSON.stringify({ topic: "Probabilidad", level })))).status, 400);
+  }
+  assert.equal(calls.created.length, 3);
+  assert.equal(calls.jobs.length, 3);
 });
 
 test("sin sesión válida responde 401", async () => {

@@ -24,9 +24,9 @@ export function createCourseRepository(db: SupabaseClient) {
   const events = createEventRepository(db);
 
   return {
-    async create(userId: string, topic: string): Promise<string> {
+    async create(userId: string, topic: string, level: CourseLevel = "beginner"): Promise<string> {
       const row = unwrap(
-        await db.from("courses").insert({ user_id: userId, topic }).select("id").single(),
+        await db.from("courses").insert({ user_id: userId, topic, level }).select("id").single(),
       );
       return row!.id;
     },

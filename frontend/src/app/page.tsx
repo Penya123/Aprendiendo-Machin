@@ -198,7 +198,7 @@ export default function HomePage() {
           Tu próximo tema cabe en una ficha
         </h2>
         <p className="mx-auto mt-4 max-w-[46ch] text-lg text-cajon-ink-muted">
-          Escribe qué quieres aprender. En unos minutos tienes tres lecciones con fuentes que puedes abrir.
+          Escribe qué quieres aprender y elige tu nivel. Recibe un curso con fuentes que puedes abrir.
         </p>
         <a href="#nuevo-curso" className="btn btn-sello relative z-10 mt-8 px-7">
           Escribir un tema

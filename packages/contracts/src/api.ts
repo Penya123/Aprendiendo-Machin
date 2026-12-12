@@ -34,8 +34,9 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 // ---------------------------------------------------------------------
 export const createCourseRequestSchema = z.object({
   topic: z.string().trim().min(2).max(200),
+  level: courseLevelSchema.default("beginner"),
 });
-export type CreateCourseRequest = z.infer<typeof createCourseRequestSchema>;
+export type CreateCourseRequest = z.input<typeof createCourseRequestSchema>;
 
 export const createCourseResponseSchema = z.object({ courseId: z.uuid() });
 export type CreateCourseResponse = z.infer<typeof createCourseResponseSchema>;

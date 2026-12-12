@@ -64,7 +64,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
         )}
         <p className="dato mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-cajon-ink-muted">
           <span>
-            {LEVEL_LABEL[course.level]} · {course.lessonCount} lecciones
+            {LEVEL_LABEL[course.level]}{course.units.length > 0 && ` · ${course.units.length} ${course.units.length === 1 ? "lección" : "lecciones"}`}
           </span>
           {course.status !== "ready" && (
             <span className="text-cajon-ink">

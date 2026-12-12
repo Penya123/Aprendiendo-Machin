@@ -9,8 +9,10 @@
  */
 
 import { ApiError } from "./api-error";
+import { createCourseRequestSchema } from "@deskathon/contracts";
 import type {
   CourseResponse,
+  CourseLevel,
   CourseStatus,
   CreateCourseResponse,
   CreateQuizAttemptRequest,
@@ -43,6 +45,8 @@ interface MockReinforcement {
 interface MockCourse {
   id: string;
   topic: string;
+  /** Ausente en cursos guardados antes de incorporar el selector. */
+  level?: CourseLevel;
   createdAt: number;
   /** Última respuesta a cada pregunta, por unidad (equivale a latestResult). */
   answers: Record<string, Record<string, QuestionResult>>;
@@ -66,12 +70,12 @@ function save(state: MockState) {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function fixtureFor(topic: string): FixtureCourse {
+function fixtureFor(topic: string, level: CourseLevel = "beginner"): FixtureCourse {
   const normalized = topic
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
-  return normalized.includes("puntero") ? punterosEnC : genericCourse(topic);
+  return normalized.includes("puntero") && level === "beginner" ? punterosEnC : genericCourse(topic, level);
 }
 
 function findCourse(courseId: string): MockCourse {
@@ -200,15 +204,15 @@ function toQuizResult(answers: Record<string, QuestionResult> | undefined): Quiz
 }
 
 export const mockApi = {
-  async createCourse(topic: string): Promise<CreateCourseResponse> {
+  async createCourse(topic: string, level: CourseLevel = "beginner"): Promise<CreateCourseResponse> {
     await sleep(LATENCY_MS);
-    const trimmed = topic.trim();
-    if (trimmed.length < 2 || trimmed.length > 200) {
-      throw new ApiError("El tema debe tener entre 2 y 200 caracteres.", 400);
+    const parsed = createCourseRequestSchema.safeParse({ topic, level });
+    if (!parsed.success) {
+      throw new ApiError("Escribe un tema de entre 2 y 200 caracteres y un nivel válido.", 400);
     }
     const state = load();
     const id = crypto.randomUUID();
-    state[id] = { id, topic: trimmed, createdAt: Date.now(), answers: {}, reinforcements: [] };
+    state[id] = { id, ...parsed.data, createdAt: Date.now(), answers: {}, reinforcements: [] };
     save(state);
     return { courseId: id };
   },
@@ -216,7 +220,7 @@ export const mockApi = {
   async getCourse(courseId: string): Promise<CourseResponse> {
     await sleep(LATENCY_MS);
     const course = findCourse(courseId);
-    const fixture = fixtureFor(course.topic);
+    const fixture = fixtureFor(course.topic, course.level);
     const elapsed = elapsedSeconds(course.createdAt);
     const planned = elapsed >= PLAN_SECONDS;
     const units = planned
@@ -236,7 +240,7 @@ export const mockApi = {
       topic: course.topic,
       title: planned ? fixture.title : null,
       summary: planned ? fixture.summary : null,
-      level: "beginner",
+      level: course.level ?? "beginner",
       lessonCount: fixture.units.length,
       status,
       error: null,
@@ -250,7 +254,7 @@ export const mockApi = {
     await sleep(LATENCY_MS);
     const { courseId, position } = parseUnitId(unitId);
     const course = findCourse(courseId);
-    const fixture = fixtureFor(course.topic);
+    const fixture = fixtureFor(course.topic, course.level);
     const unit = fixture.units[position - 1];
     const elapsed = elapsedSeconds(course.createdAt);
     if (!unit || elapsed < PLAN_SECONDS) throw new ApiError("Esa lección todavía no existe.", 404);
@@ -304,7 +308,7 @@ export const mockApi = {
     const state = load();
     const course = state[courseId];
     if (!course) throw new ApiError("No encontramos ese curso en esta sesión.", 404);
-    const fixture = fixtureFor(course.topic);
+    const fixture = fixtureFor(course.topic, course.level);
     const unit = fixture.units[position - 1];
     if (!unit) throw new ApiError("No encontramos esa lección.", 404);
     if (body.answers.length === 0) throw new ApiError("Responde al menos una pregunta.", 400);

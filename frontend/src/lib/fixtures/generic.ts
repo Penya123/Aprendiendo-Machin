@@ -1,10 +1,12 @@
 import type { FixtureCourse, FixtureUnit } from "./types";
+import type { CourseLevel } from "../contracts";
+import { LEVEL_LABEL } from "../status";
 
 /**
  * Plantilla para cualquier tema en modo demo. Solo sirve para revisar la interfaz:
  * el contenido real lo generan los agentes del backend.
  */
-export function genericCourse(topic: string): FixtureCourse {
+export function genericCourse(topic: string, level: CourseLevel = "beginner"): FixtureCourse {
   const unit = (position: number, title: string, objective: string): FixtureUnit => ({
     title,
     objective,
@@ -60,11 +62,19 @@ Esta lección presenta **${title.toLowerCase()}** dentro del tema «${topic}». 
 
   return {
     title: `Introducción a ${topic}`,
-    summary: `Minicurso de tres lecciones para principiantes sobre ${topic}. (Modo demo: contenido de ejemplo.)`,
-    units: [
+    summary: `Curso de ejemplo sobre ${topic}. Nivel: ${LEVEL_LABEL[level]}. (Modo demo.)`,
+    units: level === "beginner" ? [
       unit(1, "Conceptos fundamentales", `Identificar los conceptos fundamentales de ${topic}.`),
       unit(2, "Aplicación práctica", `Aplicar ${topic} en un caso sencillo.`),
       unit(3, "Errores frecuentes", `Reconocer y corregir errores frecuentes en ${topic}.`),
+    ] : level === "intermediate" ? [
+      unit(1, "Conectar los conceptos", `Relacionar los conceptos de ${topic} para resolver problemas.`),
+      unit(2, "Aplicaciones con condiciones", `Aplicar ${topic} justificando las condiciones del procedimiento.`),
+      unit(3, "Comparar métodos", `Comparar dos métodos para resolver un problema de ${topic}.`),
+    ] : [
+      unit(1, "Supuestos y límites", `Analizar los supuestos y límites de ${topic}.`),
+      unit(2, "Casos complejos", `Resolver un caso complejo de ${topic} justificando cada decisión.`),
+      unit(3, "Evaluación crítica", `Evaluar críticamente un resultado de ${topic} y sus limitaciones.`),
     ],
     reinforcement: (objective, u) => ({
       title: `Repaso guiado: ${objective}`,

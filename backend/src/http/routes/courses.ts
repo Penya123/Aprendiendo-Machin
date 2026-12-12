@@ -20,9 +20,9 @@ export function courseRoutes({ courses, queue }: CourseRoutesDeps) {
     .post("/", async (c) => {
       const body = createCourseRequestSchema.safeParse(await c.req.json().catch(() => null));
       if (!body.success) {
-        throw new HttpError("invalid_request", "Escribe un tema de entre 2 y 200 caracteres.");
+        throw new HttpError("invalid_request", "Escribe un tema de entre 2 y 200 caracteres y un nivel válido.");
       }
-      const courseId = await courses.create(c.get("userId"), body.data.topic);
+      const courseId = await courses.create(c.get("userId"), body.data.topic, body.data.level);
       try {
         await courses.setRunId(courseId, await queue.enqueue({ type: "plan", courseId }));
       } catch (error) {
