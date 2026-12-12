@@ -34,7 +34,7 @@ material. No repitas un requisito accesorio que causó el rechazo: reduce repeti
 sin eliminar la habilidad ni una explicación esencial. No necesitas fuentes distintas si las existentes bastan.
 Incluye una explicación, un ejemplo respaldado y una práctica con pistas y solución coherentes entre sí.
 Elimina afirmaciones secundarias, matices opcionales y ejemplos redundantes, sobre todo lo que objetó la
-revisión y no tenga un pasaje que lo respalde. No añadas conceptos nuevos. Deja un solo ejemplo.
+revisión y no tenga un pasaje que lo respalde. No amplíes el alcance con conceptos ajenos a la habilidad. Deja un solo ejemplo.
 Ajusta el ejemplo, el ejercicio, el quiz y las citas para que traten únicamente lo que la lección enseña:
 no preguntes por algo que quitaste ni dejes citas o marcadores huérfanos.`;
 

@@ -6,7 +6,7 @@ import type { CourseRepository } from "../db/repositories/courses";
 import type { EventRepository } from "../db/repositories/events";
 import type { UnitRepository, WorkflowUnit } from "../db/repositories/units";
 import type { Agents } from "./agents";
-import { afterRejection, appRejection, parseState, type LessonState } from "./lesson-state";
+import { afterRejection, appRejection, parseState, rejectionReason, type LessonState } from "./lesson-state";
 import type { JobQueue } from "./queue";
 
 export interface WorkflowDeps {
@@ -83,9 +83,6 @@ type ClosingUnit = Pick<WorkflowUnit, "id" | "courseId" | "position" | "title" |
 export const technicalReason = ({ title, objective }: Pick<WorkflowUnit, "title" | "objective">) =>
   `No se pudo generar la lección «${title}» por un problema técnico. Objetivo sin cubrir: ${objective}`;
 
-const evidenceReason = ({ title, objective }: Pick<WorkflowUnit, "title" | "objective">) =>
-  `No encontramos fuentes suficientes para la lección «${title}». Objetivo sin cubrir: ${objective}`;
-
 /** Cierra el curso en la lección que agotó sus intentos. Se puede repetir. */
 export async function closeCourse(
   unit: ClosingUnit,
@@ -96,7 +93,7 @@ export async function closeCourse(
   if (!status) return;
   const log = (message: string, unitId?: string) =>
     events.add({ courseId: unit.courseId, unitId, agent: "system", step: "error", message });
-  await log(`Objetivo sin cubrir en la lección ${unit.position}: ${unit.objective}`, unit.id);
+  await log(reason, unit.id);
   await log(status === "partial" ? "Curso terminado con las lecciones aprobadas" : "No se pudo generar el curso");
 }
 
@@ -143,6 +140,7 @@ export async function generateUnit(
   const reject = async (rejection: Parameters<typeof afterRejection>[1]) => {
     const { phase } = state;
     await save(afterRejection(state, rejection, following?.id ?? null));
+    await log("system", "review", rejectionReason(rejection.review));
     if (state.phase === phase || state.next === "close") return;
     await log("designer", "draft", state.phase === "compact"
       ? `Simplificando ${lesson} a lo que respaldan sus fuentes`
@@ -217,7 +215,9 @@ export async function generateUnit(
         return advanceCourse(unit.courseId, deps);
       }
       case "close":
-        return closeCourse(unit, evidenceReason(unit), deps);
+        return closeCourse(unit,
+          `No se pudo aprobar la lección «${unit.title}». ${rejectionReason(state.review)}. Objetivo sin cubrir: ${unit.objective}`,
+          deps);
     }
   }
 }
