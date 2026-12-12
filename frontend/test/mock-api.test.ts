@@ -41,8 +41,14 @@ test("conserva un curso demo anterior con sus IDs, intento y práctica guardados
   assert.equal(unit.reinforcements[0].id, "old-reinforcement");
   assert.equal(unit.reinforcements[0].status, "ready");
   assert.deepEqual(JSON.parse(storage.get(key)!), state);
+  // Este tema ahora produce una unidad nueva; un curso anterior debe conservar sus tres.
+  const legacyGeneric = { id: "general", topic: "Operador de dirección en C",
+    createdAt: Date.now() - 120000, answers: {}, reinforcements: [] };
+  storage.set(key, JSON.stringify({ ...state, general: legacyGeneric }));
+  assert.equal((await mockApi.getCourse("general")).units.length, 3);
   await mockApi.createCourse("Probabilidad y estadística", "advanced");
   assert.deepEqual(JSON.parse(storage.get(key)!).old, state.old);
+  assert.deepEqual(JSON.parse(storage.get(key)!).general, legacyGeneric);
 });
 
 test("guarda índices adaptativos y mantiene el total y el quiz al recargar", async () => {
@@ -60,6 +66,8 @@ test("guarda índices adaptativos y mantiene el total y el quiz al recargar", as
     assert.equal(ready.lessonCount, count);
     assert.equal(ready.units.length, count);
     assert.equal(ready.level, level);
+    assert.equal(ready.title, saved[courseId].outline.title);
+    assert.equal(ready.summary, saved[courseId].outline.summary);
     assert.deepEqual(ready.units.map(u => u.objective), saved[courseId].outline.units.map((u: { objective: string }) => u.objective));
     const unitId = ready.units[0].id;
     const question = (await mockApi.getUnit(unitId)).questions[0];

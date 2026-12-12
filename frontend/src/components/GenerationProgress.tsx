@@ -21,7 +21,7 @@ export function GenerationProgress({ course }: { course: CourseResponse }) {
   const planned = course.units.length > 0;
   const events = (course.events ?? []).slice(-8);
   const progressLabel = planned
-    ? `${ready} de ${total} lecciones listas`
+    ? `${ready} de ${total} ${total === 1 ? "lección lista" : "lecciones listas"}`
     : course.status === "failed"
       ? "La generación se detuvo"
       : "Preparando el índice del curso…";

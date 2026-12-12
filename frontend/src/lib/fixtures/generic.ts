@@ -63,7 +63,7 @@ Esta lección presenta **${title.toLowerCase()}** dentro del tema «${topic}». 
 
   return {
     title: outline?.title ?? `Introducción a ${topic}`,
-    summary: `Curso de ejemplo sobre ${topic}. Nivel: ${LEVEL_LABEL[level]}. (Modo demo.)`,
+    summary: outline?.summary ?? `Curso de ejemplo sobre ${topic}. Nivel: ${LEVEL_LABEL[level]}. (Modo demo.)`,
     units: outline ? outline.units.map(({ title, objective }, index) => unit(index + 1, title, objective)) : level === "beginner" ? [
       unit(1, "Conceptos fundamentales", `Identificar los conceptos fundamentales de ${topic}.`),
       unit(2, "Aplicación práctica", `Aplicar ${topic} en un caso sencillo.`),
