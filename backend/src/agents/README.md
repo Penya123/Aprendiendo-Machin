@@ -16,35 +16,140 @@ npm test
 El entorno proporciona Node.js 24 y npm. La API y el workflow del mismo workspace
 usan estas funciones desde `backend/src/workflows/agents.ts`.
 
-## Planificador
+## Cuota compartida de AI Gateway
 
-```ts
-import { planearCurso } from "./agents/index";
+`agentSettings` envuelve el modelo de producción con `rateLimitedModel`. Todas las
+llamadas actuales usan `generateText` y pasan por ese punto: investigación del
+temario y de lecciones (incluida Parallel Search), plan, redacción, revisión y refuerzo.
+El middleware limita `doGenerate`; no se usa streaming en este backend.
 
-const plan = await planearCurso({
-  topic: "Punteros en C",
-  level: "beginner", // beginner | intermediate | advanced
-  lessonCount: 3,    // entero de 1 a 20
-});
+`gatewayRequestLimiter` es un singleton del proceso con una FIFO independiente
+por `model.modelId`. Guarda la hora de inicio de cada intento en una ventana móvil
+de 60 segundos, con un máximo de cinco. Puede iniciar cinco sin esperar sus
+respuestas. Cuando vence una sola marca de inicio, usa ese cupo inmediatamente;
+no espera a completar un lote. Dos instancias del modelo con el mismo ID comparten
+cuota. El contexto asíncrono del curso se conserva al despachar desde un timer.
+`run` entrega al callback la marca exacta de inicio que consumió el cupo; la
+instrumentación no debe volver a medirla después de los awaits del SDK.
+
+Ante un HTTP 429, pausa los nuevos envíos de ese modelo, sin cancelar los que ya
+están en vuelo. Lee `Retry-After` (segundos o fecha HTTP, sin recortarlo a 60 s),
+incluidas las cabeceras de `cause` cuando Gateway envuelve el error. Sin cabecera
+válida, espera 2/4/8 segundos antes de hasta tres reintentos; son cuatro intentos
+totales y todos vuelven al final de la FIFO. El último 429 también aplica la pausa
+al resto de cursos (16 s de backoff si no hay cabecera). La ventana móvil sigue
+aplicando aunque termine el backoff. Otros errores marcados como transitorios
+conservan un reintento, con 2 s de espera fuera de la FIFO para permitir otros
+envíos listos. Los errores permanentes se propagan.
+
+En AI SDK **7.1.4**, `generateText` reintenta por fuera de `doGenerate` y su
+`getRetryDelayInMs` descarta ciertas esperas de 60 s o más. Por eso configuramos
+`maxRetries: 0`: el limitador controla los reintentos y devuelve el último error
+original al workflow. Este conserva sus dos entregas por trabajo y sus estados
+finales. Referencias verificadas: `node_modules/ai/src/util/prepare-retries.ts`,
+`retry-with-exponential-backoff.ts` y `middleware/wrap-language-model.ts`.
+
+Los 120 s de timeout empiezan en cada envío real, después de la espera en cola.
+Un `abortSignal` externo también puede cancelar una llamada que espera cupo sin
+consumirlo. Los modelos inyectados mediante `AgentOptions.model` son para pruebas;
+si se inyecta un modelo real en una comprobación, envolverlo con `rateLimitedModel`.
+
+El pipeline conserva `investigarTemario → plan → investigar → redactar → revisar`,
+una lección a la vez dentro del curso y guardado progresivo. Los trabajos de otros
+cursos o refuerzos pueden coincidir: la cola actual permite tres trabajos activos
+y el limitador no serializa sus respuestas.
+
+**Alcance en AWS:** `AGENTS.md` registra EC2 con `src/local.ts` (API y worker juntos).
+`backend/infra/systemd/aprendiendo-backend.service` define un único proceso Node,
+sin cluster ni múltiples workers de generación. Esta revisión comprueba la
+configuración del repo. La consulta de solo lectura por SSH no pudo verificar el
+host porque no hay una clave de host conocida; queda pendiente confirmar el
+proceso desplegado. No se cambió AWS. La cuota y los pendientes del limitador viven
+en RAM: no se comparten entre réplicas, procesos,
+reinicios ni otros consumidores de la misma cuenta de Gateway. Para varias
+réplicas haría falta coordinación externa. Los reintentos internos del proveedor
+dentro del servicio Gateway no son envíos que este proceso pueda contar.
+
+Pruebas sin red y con relojes simulados:
+
+```bash
+nix develop -f shell.nix -c npm test -w backend
+nix develop -f shell.nix -c npm run typecheck -w backend
 ```
 
-Devuelve el `Plan` compartido con unidades ordenadas por prerrequisitos. Usa
-`planSchema`, el modelo y el límite de tiempo comunes. Valida el número exacto,
-los límites de títulos y objetivos y que no se repitan. Si la cantidad difiere,
-lanza `CoursePlanError` con `expected` y `actual`: no completa ni trunca el plan.
-El workflow conserva su política de reintento y estado `failed` al agotarlos.
+La prueba en vivo usa dos cursos simultáneos sobre los símbolos H y O de la tabla
+periódica, con los agentes, cola y workflow reales y una instancia compartida
+instrumentada de `ModelRequestLimiter`. Usa repositorios de prueba en memoria;
+no escribe en Supabase ni llama al backend desplegado. Necesita `AI_GATEWAY_API_KEY`
+en `backend/.env` y consume Gateway:
 
-`AGENTS=real` conecta `createRealAgents().planear` con esta función. `AGENTS=mock`
-conserva el planificador simulado y no necesita credenciales. Para probar los dos
-temas de la demo con el modelo real, sin Supabase ni AWS:
+```bash
+nix develop -f shell.nix -c npm run agents:concurrent -w backend
+```
+
+Genera todos los índices y lecciones de los dos temas, registra cada intento y
+guarda checkpoints y el resultado en `/tmp/deskathon-agents/concurrent-courses.json`
+(0600, contiene respuestas del quiz). Comprueba el máximo de cinco intentos por
+ventana, que ambos cursos lleguen a un estado final y que no quede ninguna lección sin
+cerrar; `partial` sigue siendo un resultado editorial posible.
+El límite total de esta comprobación es 20 minutos. No requiere migración ni
+cambios de variables, rutas, modelos, contratos o configuración de AWS.
+Se pueden pasar, en orden, otra ruta de artefacto y otros dos temas después de
+`npm run agents:concurrent -w backend --`.
+
+## Investigación del temario y planificación
+
+```ts
+import { investigarTemario, planearCurso } from "./agents/index";
+
+const input = { topic: "Probabilidad y estadística", level: "intermediate" as const };
+const research = await investigarTemario(input);
+const plan = await planearCurso({ ...input, sources: research.sources });
+```
+
+`investigarTemario` reutiliza el adaptador nativo de Parallel Search para buscar
+conceptos, temarios y prerrequisitos según tema y nivel. `planearCurso` recibe los
+fragmentos antes de decidir el índice; no recibe `lessonCount`. Devuelve `Plan`
+con entre 1 y 20 unidades ordenadas por prerrequisitos. La cantidad es la longitud
+del índice. Comprueba límites de títulos y objetivos y evita repeticiones exactas.
+El nivel predeterminado es `beginner`. Los niveles intermedio y avanzado ya existían;
+ahora el alumno puede elegirlos desde la portada.
+
+El workflow investiga antes del plan solo si el curso no tiene unidades guardadas.
+Conserva el índice existente al reintentar y sigue generando las unidades en secuencia.
+El nivel acompaña a la investigación, redacción y revisión de cada lección.
+`AGENTS=mock` conserva las firmas y produce datos explícitamente simulados.
+
+Prueba real de los dos alcances solicitados, sin Supabase ni AWS:
 
 ```bash
 nix develop -f shell.nix -c npm run agents:plans -w backend
 ```
 
-Imprime los objetivos para revisar su pertinencia y guarda planes, modelo y tiempos
-por tema en `/tmp/deskathon-agents/plans.json` (0600). Usa la clave del servidor
-en `backend/.env`; una llamada fallida sale con código 1 sin sustituirla por un mock.
+Prueba «Operador de dirección en C» como Principiante y «Probabilidad y estadística»
+como Intermedio. Guarda fuentes, fragmentos, búsquedas, índices y tiempos en
+`/tmp/deskathon-agents/adaptive-plans.json` (0600). Exige cantidades de 1–20 y un
+índice más amplio para la materia. Usa `AI_GATEWAY_API_KEY` de `backend/.env`;
+una llamada fallida termina con código 1 sin sustituirla por un mock.
+
+## Persistencia del índice
+
+Aplicar **`supabase/migrations/0003_adaptive_course_outline.sql` antes del deploy**.
+`lessonCount` es `null` mientras no hay índice y después coincide con `units.length`.
+La RPC `save_course_plan` guarda título, resumen, total y unidades en una transacción,
+con bloqueo por curso. El primer índice guardado gana: ni un reintento ni dos
+escritores concurrentes pueden mezclar índices. Los cursos anteriores conservan
+sus unidades, IDs, intentos y refuerzos. La cola local deduplica trabajos pendientes
+y en curso para que reanudar un plan no lance dos generaciones de la misma unidad.
+
+Prueba con PostgreSQL local desechable (no usa la base remota ni credenciales):
+
+```bash
+nix develop -f shell.nix --arg withDatabaseTests true -c bash supabase/test/adaptive-course-outline.sh
+```
+
+Comprueba 1/6 unidades, rollback a mitad de la escritura, dos escritores concurrentes,
+permisos solo para el servidor y conservación de los datos anteriores.
 
 ## Investigación
 
@@ -119,7 +224,14 @@ cuando `approved=true`. Si `needsMoreEvidence=true`, volver a
 combinar los resultados conservando las refs previas y redactar con toda la
 evidencia. El ejemplo incluye `mergeResearch` como referencia. Si basta corregir el contenido, volver a
 `redactarLeccion({ ...input, sources, previousLesson: lesson, review })`.
-Después de una ronda automática, dejar `needs_review` si sigue sin aprobación.
+Cada corrección trae en `excerpt` el fragmento literal que falla, o `null`.
+
+Si las correcciones no bastan, `redactarLeccion` y `revisarLeccion` aceptan
+`compact: true` (solo el objetivo y lo indispensable) o
+`mergeWith: { title, objective }` (una sola lección que enseña también la
+siguiente del índice). Hay que pasar lo mismo a los dos. `investigarLeccion`
+lanza `NoEvidenceError` si la búsqueda funcionó pero no dio fuentes: no conviene
+reintentarla igual. El orden de estos pasos está en `workflows/lesson-state.ts`.
 Los agentes no escriben en Supabase ni encolan trabajos; Backend conserva sus
 IDs de unidad y registra los eventos de cada llamada real.
 

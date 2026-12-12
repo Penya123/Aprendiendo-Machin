@@ -39,6 +39,7 @@ Si una afirmación carece de respaldo, identifícala explícitamente en correcti
 ubicación y una sugerencia concreta. Si se puede quitar o corregir con la evidencia actual:
 needsMoreEvidence=false, missingEvidence=null. Si es necesaria para practicar el objetivo y
 requiere una búsqueda nueva: needsMoreEvidence=true y missingEvidence indica qué buscar.
+En excerpt copia el fragmento literal que falla, o null si es una omisión.
 Usa el contrato Review existente: target=lesson para título o contentMarkdown; exercise para
 enunciado, pistas o solución; citations para refs o uso incorrecto de evidencia.
 approved=true solo si no hay errores: needsMoreEvidence=false, missingEvidence=null, corrections=[].

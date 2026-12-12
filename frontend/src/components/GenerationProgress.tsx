@@ -17,11 +17,11 @@ const timeFormat = new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-d
  */
 export function GenerationProgress({ course }: { course: CourseResponse }) {
   const ready = course.units.filter((u) => u.status === "ready").length;
-  const total = course.units.length || course.lessonCount;
+  const total = course.units.length;
   const planned = course.units.length > 0;
   const events = (course.events ?? []).slice(-8);
   const progressLabel = planned
-    ? `${ready} de ${total} lecciones listas`
+    ? `${ready} de ${total} ${total === 1 ? "lección lista" : "lecciones listas"}`
     : course.status === "failed"
       ? "La generación se detuvo"
       : "Preparando el índice del curso…";
@@ -30,7 +30,7 @@ export function GenerationProgress({ course }: { course: CourseResponse }) {
     <section aria-labelledby="progress-heading" className="ficha overflow-hidden">
       <div className="ficha-cabecera px-5 pt-4 pb-3">
         <h2 id="progress-heading" className="heading text-xl">
-          {course.status === "failed" ? "Generación detenida" : planned && ready === total ? "Curso listo" : "Preparando tu curso"}
+          {course.status === "failed" ? "Generación detenida" : course.status === "partial" ? "Curso terminado" : planned && ready === total ? "Curso listo" : "Preparando tu curso"}
         </h2>
         <label htmlFor="course-progress" className="dato mt-2 block text-ink-muted">
           {progressLabel}

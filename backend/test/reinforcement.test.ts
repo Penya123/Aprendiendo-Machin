@@ -13,7 +13,7 @@ const approved: Review = { approved: true, needsMoreEvidence: false, missingEvid
 const rejected: Review = {
   ...approved,
   approved: false,
-  corrections: [{ target: "exercise", issue: "La solución no compila", suggestion: "Corregirla" }],
+  corrections: [{ target: "exercise", excerpt: null, issue: "La solución no compila", suggestion: "Corregirla" }],
 };
 
 /** Una práctica en cola y sus agentes, con la base de datos en memoria. */

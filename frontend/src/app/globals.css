@@ -1,6 +1,28 @@
 @import "tailwindcss";
 
 /*
+ * Efectos ligados al scroll: nativos donde existen y, donde no (Firefox anterior a 159, Safari
+ * anterior a 26), las mismas reglas activadas con <html data-scroll="js"> y movidas por script.
+ * Cada efecto declara su línea de tiempo en --linea y su tramo en --rango.
+ */
+@custom-variant ligado-al-scroll {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @slot;
+  }
+  :where(:root[data-scroll="js"]) {
+    @slot;
+  }
+}
+@property --linea {
+  syntax: "*";
+  inherits: false;
+}
+@property --rango {
+  syntax: "*";
+  inherits: false;
+}
+
+/*
  * Sistema de diseño · «fichero de biblioteca».
  * Cada curso es un cajón, cada lección una ficha con su clasificación, cada fuente una ficha
  * bibliográfica y la actividad de los agentes una tarjeta de préstamo con sellos.
@@ -251,6 +273,43 @@ blockquote {
       opacity: 0.85;
     }
   }
+  /* Nivel del curso: tres opciones a la vista; la elegida va entintada */
+  .nivel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.875rem;
+    padding-inline: 0.25rem;
+    border-radius: 3px;
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+
+    &:hover {
+      color: var(--sello);
+    }
+    &:has(:checked) {
+      background: var(--ink);
+      color: var(--surface);
+      font-weight: 700;
+    }
+    &:has(:focus-visible) {
+      outline: 3px solid var(--sello);
+      outline-offset: 2px;
+    }
+    &:has(:disabled) {
+      cursor: progress;
+    }
+    @media (forced-colors: active) {
+      &:has(:checked) {
+        outline: 2px solid Highlight;
+      }
+    }
+  }
   .btn-sm {
     min-block-size: 2.375rem;
     padding: 0 0.9rem;
@@ -353,7 +412,7 @@ blockquote {
 
 /*
  * Parallax del fichero, ligado al scroll de la página (animaciones nativas por scroll).
- * Es decorativo: sin soporte o con movimiento reducido, las capas quedan quietas en su sitio.
+ * Es decorativo: con movimiento reducido, las capas quedan quietas en su sitio.
  * El texto nunca se mueve; solo las fichas de atrás, la ficha entera, el sello y la etiqueta.
  */
 .ficha-atras {
@@ -362,12 +421,12 @@ blockquote {
   border-radius: var(--radius-lg);
 }
 
-@supports ((animation-timeline: view()) and (animation-range: entry)) {
+@variant ligado-al-scroll {
   @media (prefers-reduced-motion: no-preference) {
     .px {
       animation: px-capa linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 42vh;
+      --linea: scroll(root);
+      --rango: 0 42vh;
     }
     /* Distancia que recorre cada capa: más lejos, menos; más cerca, más (y en sentido contrario) */
     .px-fondo {
@@ -388,7 +447,7 @@ blockquote {
     .px-placa {
       --px-y: -3rem;
       --px-s: 1.04;
-      animation-range: 0 55vh;
+      --rango: 0 55vh;
     }
   }
 }
@@ -775,7 +834,7 @@ progress.loading-spinner:indeterminate {
 
 /* =========================================================================
  * Portada larga y efectos de scroll.
- * Todo lo animado vive dentro de @supports (animaciones ligadas al scroll) y
+ * Todo lo animado vive dentro de la variante ligado-al-scroll (nativo o respaldo) y
  * prefers-reduced-motion: no-preference. Sin eso se ve el estado final, quieto.
  * ========================================================================= */
 
@@ -993,24 +1052,24 @@ html {
   rotate: 6deg;
 }
 
-/* Barra de lectura de la lección (solo con soporte; sin él no aparece) */
+/* Barra de lectura de la lección (solo con movimiento; si no, no aparece) */
 .lectura-progreso {
   display: none;
 }
 
-@supports ((animation-timeline: view()) and (animation-range: entry)) {
+@variant ligado-al-scroll {
   @media (prefers-reduced-motion: no-preference) {
     .px-pared {
       --px-y: 7rem;
       --px-s: 1.04;
-      animation-range: 0 90vh;
+      --rango: 0 90vh;
     }
 
     /* Cabecera fija que gana sombra al empezar a bajar */
     .cabecera {
       animation: cabecera-sombra linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 6rem;
+      --linea: scroll(root);
+      --rango: 0 6rem;
     }
 
     /* Historia fija en pantalla (desde 1024px): el escenario se queda y la ficha se arma */
@@ -1026,7 +1085,7 @@ html {
         align-content: center;
       }
       .historia :is(.escena-fuente, .escena-linea, .escena-cita, .escena-revisada, .escena-practica, .paso, .historia-avance) {
-        animation-timeline: --historia;
+        --linea: --historia;
         animation-fill-mode: both;
         animation-timing-function: linear;
       }
@@ -1034,63 +1093,63 @@ html {
         animation-name: llega-derecha;
       }
       .escena-fuente-1 {
-        animation-range: contain 2% contain 10%;
+        --rango: contain 2% contain 10%;
       }
       .escena-fuente-2 {
-        animation-range: contain 7% contain 15%;
+        --rango: contain 7% contain 15%;
       }
       .escena-fuente-3 {
-        animation-range: contain 12% contain 20%;
+        --rango: contain 12% contain 20%;
       }
       .escena-linea {
         animation-name: escribe;
       }
       .escena-linea-1 {
-        animation-range: contain 26% contain 30%;
+        --rango: contain 26% contain 30%;
       }
       .escena-linea-2 {
-        animation-range: contain 30% contain 34%;
+        --rango: contain 30% contain 34%;
       }
       .escena-linea-3 {
-        animation-range: contain 34% contain 38%;
+        --rango: contain 34% contain 38%;
       }
       .escena-linea-4 {
-        animation-range: contain 38% contain 42%;
+        --rango: contain 38% contain 42%;
       }
       .escena-linea-5 {
-        animation-range: contain 42% contain 46%;
+        --rango: contain 42% contain 46%;
       }
       .escena-cita {
         animation-name: brota;
-        animation-range: contain 44% contain 49%;
+        --rango: contain 44% contain 49%;
       }
       .escena-revisada {
         animation-name: estampa;
-        animation-range: contain 54% contain 62%;
+        --rango: contain 54% contain 62%;
       }
       .escena-practica {
         animation-name: sube-practica;
-        animation-range: contain 74% contain 86%;
+        --rango: contain 74% contain 86%;
       }
       .paso {
         animation-name: paso-activo;
       }
       .paso-1 {
-        animation-range: contain 0% contain 25%;
+        --rango: contain 0% contain 25%;
       }
       .paso-2 {
-        animation-range: contain 25% contain 50%;
+        --rango: contain 25% contain 50%;
       }
       .paso-3 {
-        animation-range: contain 50% contain 72%;
+        --rango: contain 50% contain 72%;
       }
       .paso-4 {
         animation-name: paso-ultimo;
-        animation-range: contain 72% contain 92%;
+        --rango: contain 72% contain 92%;
       }
       .historia-avance {
         animation-name: avanza;
-        animation-range: contain 0% contain 95%;
+        --rango: contain 0% contain 95%;
       }
     }
 
@@ -1100,18 +1159,18 @@ html {
     }
     .respaldo-hilo path {
       animation: hilo linear both;
-      animation-timeline: --respaldo;
-      animation-range: entry 70% cover 50%;
+      --linea: --respaldo;
+      --rango: entry 70% cover 50%;
     }
     .respaldo-fuente {
       animation: llega-abajo linear both;
-      animation-timeline: --respaldo;
-      animation-range: entry 50% cover 42%;
+      --linea: --respaldo;
+      --rango: entry 50% cover 42%;
     }
     .respaldo-fragmento {
       animation: subraya linear both;
-      animation-timeline: --respaldo;
-      animation-range: cover 45% cover 60%;
+      --linea: --respaldo;
+      --rango: cover 45% cover 60%;
     }
 
     /* Cierre: las fichas suben a su sitio cuando el cajón entra */
@@ -1119,8 +1178,8 @@ html {
     .px-cierre-2,
     .px-cierre-3 {
       animation-name: cierre-sube;
-      animation-timeline: view();
-      animation-range: entry 0% entry 100%;
+      --linea: view();
+      --rango: entry 0% entry 100%;
     }
     .px-cierre-1 {
       --px-d: 5rem;
@@ -1135,8 +1194,8 @@ html {
     /* Fichas que entran al cajón al aparecer en pantalla (índice, fuentes, prácticas) */
     .entra {
       animation: entra linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 75%;
+      --linea: view();
+      --rango: entry 0% entry 75%;
     }
 
     /* Barra roja de lectura bajo la cabecera */
@@ -1150,7 +1209,36 @@ html {
       background: var(--sello);
       transform-origin: left;
       animation: avanza linear both;
-      animation-timeline: scroll(root);
+      --linea: scroll(root);
+    }
+
+    /*
+     * Une cada animación con su línea de tiempo. Va al final porque el atajo `animation` la reinicia.
+     * Sin soporte, la duración y la pausa la dejan quieta y lib/scroll-fallback.ts mueve su currentTime.
+     */
+    :is(
+      .px,
+      .cabecera,
+      .entra,
+      .lectura-progreso,
+      .respaldo-hilo path,
+      .respaldo-fuente,
+      .respaldo-fragmento,
+      .escena-fuente,
+      .escena-linea,
+      .escena-cita,
+      .escena-revisada,
+      .escena-practica,
+      .paso,
+      .historia-avance
+    ) {
+      animation-timeline: var(--linea, auto);
+      animation-range: var(--rango, normal);
+
+      :root[data-scroll="js"] & {
+        animation-duration: 1s;
+        animation-play-state: paused;
+      }
     }
   }
 }

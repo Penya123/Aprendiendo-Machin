@@ -37,12 +37,12 @@ export function citationProblems(lesson: Lesson, sources: ResearchedSource[]): R
     } else if (!markers.has(citation.sourceRef)) {
       issue = `La cita ${citation.sourceRef} no tiene marcador en el contenido.`;
     }
-    if (issue) problems.push({ target: "citations", issue,
+    if (issue) problems.push({ target: "citations", excerpt: citation.claim, issue,
       suggestion: "Usa una fuente recibida, un fragmento literal continuo y su marcador [S1] en el contenido." });
   }
   for (const marker of markers) {
     if (!byRef.has(marker) || !cited.has(marker)) {
-      problems.push({ target: "citations", issue: `El marcador [${marker}] no tiene fuente y cita válidas.`,
+      problems.push({ target: "citations", excerpt: null, issue: `El marcador [${marker}] no tiene fuente y cita válidas.`,
         suggestion: "Vincula el marcador a una cita y una fuente recibida para esta unidad." });
     }
   }

@@ -34,8 +34,9 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 // ---------------------------------------------------------------------
 export const createCourseRequestSchema = z.object({
   topic: z.string().trim().min(2).max(200),
+  level: courseLevelSchema.default("beginner"),
 });
-export type CreateCourseRequest = z.infer<typeof createCourseRequestSchema>;
+export type CreateCourseRequest = z.input<typeof createCourseRequestSchema>;
 
 export const createCourseResponseSchema = z.object({ courseId: z.uuid() });
 export type CreateCourseResponse = z.infer<typeof createCourseResponseSchema>;
@@ -69,7 +70,8 @@ export const getCourseResponseSchema = z.object({
   title: z.string().nullable(),
   summary: z.string().nullable(),
   level: courseLevelSchema,
-  lessonCount: z.number().int(),
+  /** null antes del índice; después coincide con units.length. */
+  lessonCount: z.number().int().min(1).max(20).nullable(),
   status: courseStatusSchema,
   error: z.string().nullable(),
   /** Ordenadas por position. Vacío hasta que se guarda el plan. */

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { callNumber } from "@/lib/call-number";
-import type { CourseResponse } from "@/lib/contracts";
+import type { CourseResponse, UnitSummary } from "@/lib/contracts";
 import { rememberCourse } from "@/lib/recent-courses";
 import { COURSE_STATUS_LABEL, LEVEL_LABEL, isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
@@ -17,8 +17,8 @@ import { AlertIcon, ChevronLeftIcon } from "./Icons";
 import { CourseSkeleton } from "./Skeletons";
 import { StatusBadge } from "./StatusBadge";
 
-const stillGenerating = (course: CourseResponse) =>
-  isInProgress(course.status) || course.units.some((u) => isInProgress(u.status));
+/** Manda el estado del curso: una vez cerrado no queda trabajo, aunque una lección no se generara. */
+const stillGenerating = (course: CourseResponse) => isInProgress(course.status);
 
 export function CourseScreen({ params }: { params: Promise<{ courseId: string }> }) {
   const { courseId } = use(params);
@@ -35,6 +35,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
   const ready = course.units.filter(canOpenUnit);
   const firstOpen = ready[0];
   const generating = stillGenerating(course);
+  const pendingUnits = generating ? course.units.filter((u) => !canOpenUnit(u)).length : 0;
 
   return (
     <>
@@ -66,7 +67,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
         )}
         <p className="dato mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-cajon-ink-muted">
           <span>
-            {LEVEL_LABEL[course.level]} · {course.lessonCount} lecciones
+            {LEVEL_LABEL[course.level]}{course.units.length > 0 && ` · ${course.units.length} ${course.units.length === 1 ? "lección" : "lecciones"}`}
           </span>
           {course.status !== "ready" && (
             <span className="text-cajon-ink">
@@ -74,18 +75,20 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
             </span>
           )}
         </p>
-        {firstOpen && (
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link
-              href={`/courses/${course.id}/units/${firstOpen.id}`}
-              transitionTypes={["nav-forward"]}
-              className="btn btn-sello"
-            >
-              Empezar la lección {firstOpen.position}
-            </Link>
-            <ExportToDeska courseId={course.id} ready={ready.length} total={course.lessonCount} />
-          </div>
-        )}
+        {firstOpen &&
+          (pendingUnits > 0 ? (
+            <>
+              <StartWhileWaiting courseId={course.id} unit={firstOpen} pendingUnits={pendingUnits} />
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <ExportToDeska courseId={course.id} ready={ready.length} total={course.units.length} />
+              </div>
+            </>
+          ) : (
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <StartLink courseId={course.id} unit={firstOpen} />
+              <ExportToDeska courseId={course.id} ready={ready.length} total={course.units.length} />
+            </div>
+          ))}
         </div>
 
         {/* Portaetiquetas del cajón: la clasificación del curso y el rango de sus fichas */}
@@ -122,7 +125,10 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
       {course.status === "partial" && (
         <p className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-warning">
           <AlertIcon className="mt-1 shrink-0" />
-          Algunas lecciones quedaron en revisión. Puedes estudiar las que están listas.
+          <span>
+            El curso terminó antes de cubrir todo el índice. Puedes estudiar las lecciones que están listas.
+            {course.error && <span className="mt-1 block text-sm">{course.error}</span>}
+          </span>
         </p>
       )}
 
@@ -134,7 +140,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
             </h2>
             <div className="mt-4">
               {course.units.length > 0 ? (
-                <CourseIndex courseId={course.id} topic={course.topic} units={course.units} />
+                <CourseIndex courseId={course.id} topic={course.topic} units={course.units} active={generating} />
               ) : (
                 <p className="rounded-lg border-2 border-dashed border-line-strong p-6 text-ink-muted">
                   Las fichas aparecerán aquí en cuanto el Diseñador guarde el índice.
@@ -154,6 +160,37 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
   );
 }
 
+function StartLink({ courseId, unit, className = "" }: { courseId: string; unit: UnitSummary; className?: string }) {
+  return (
+    <Link
+      href={`/courses/${courseId}/units/${unit.id}`}
+      transitionTypes={["nav-forward"]}
+      className={`btn btn-sello ${className}`}
+    >
+      Empezar la lección {unit.position}
+    </Link>
+  );
+}
+
+/**
+ * Aviso mientras se generan las demás lecciones: ya hay una lista y no hace falta esperar.
+ * Incluye el botón de empezar, que al terminar el curso vuelve a quedar solo.
+ */
+function StartWhileWaiting({ courseId, unit, pendingUnits }: { courseId: string; unit: UnitSummary; pendingUnits: number }) {
+  return (
+    <div className="ficha sube mt-7 max-w-[38rem] overflow-hidden text-ink">
+      <p className="ficha-cabecera heading px-5 pt-4 pb-3 text-xl">La lección {unit.position} ya está lista</p>
+      <div className="flex flex-col gap-4 px-5 pt-4 pb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <p className="text-ink-muted">
+          Puedes ir empezándola mientras preparamos{" "}
+          {pendingUnits === 1 ? "la lección que falta" : `las ${pendingUnits} lecciones que faltan`}.
+        </p>
+        <StartLink courseId={courseId} unit={unit} className="shrink-0" />
+      </div>
+    </div>
+  );
+}
+
 /** Anuncia por el live region cada lección que pasa a estar lista. */
 function useReadyAnnouncements(course: CourseResponse | null) {
   const seen = useRef<Set<string> | null>(null);
@@ -169,7 +206,12 @@ function useReadyAnnouncements(course: CourseResponse | null) {
     const fresh = ready.filter((u) => !seen.current?.has(u.id));
     fresh.forEach((u) => seen.current?.add(u.id));
     if (fresh.length > 0) {
-      setMessage(fresh.map((u) => `Lección ${u.position} lista: ${u.title}.`).join(" "));
+      const isFirst = fresh.length === ready.length;
+      const waiting = course.units.some((u) => isInProgress(u.status));
+      setMessage(
+        fresh.map((u) => `Lección ${u.position} lista: ${u.title}.`).join(" ") +
+          (isFirst && waiting ? " Puedes ir empezándola mientras preparamos las demás." : ""),
+      );
     }
   }, [course]);
 

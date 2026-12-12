@@ -45,8 +45,8 @@ test("genera y revisa una práctica antes de devolverla a Evaluación", async ()
 
 test("devuelve el borrador rechazado y las correcciones de objetivo o solución, sin ocultarlas", async () => {
   for (const correction of [
-    { target: "lesson" as const, issue: "La explicación no atiende la confusión entre & y *.", suggestion: "Contrastar dirección con valor." },
-    { target: "exercise" as const, issue: "La solución usa *x aunque x es un entero.", suggestion: "Usar &x para inicializar p y *p para acceder al entero." },
+    { target: "lesson" as const, excerpt: null, issue: "La explicación no atiende la confusión entre & y *.", suggestion: "Contrastar dirección con valor." },
+    { target: "exercise" as const, excerpt: null, issue: "La solución usa *x aunque x es un entero.", suggestion: "Usar &x para inicializar p y *p para acceder al entero." },
   ]) {
     const review: Review = { ...output.review, approved: false, corrections: [correction] };
     const result = await generarRefuerzo(input, {
@@ -59,7 +59,7 @@ test("devuelve el borrador rechazado y las correcciones de objetivo o solución,
 test("el caso sin respaldo llega al Revisor aunque use una ref existente", async () => {
   const reinforcement = { ...output.reinforcement, contentMarkdown: `${output.reinforcement.contentMarkdown}\n\n${unsupportedClaim} [S1]` };
   const expected: Review = { ...output.review, approved: false, corrections: [{
-    target: "lesson", issue: "La afirmación de 128 bytes no tiene respaldo en la lección ni en los fragmentos.",
+    target: "lesson", excerpt: null, issue: "La afirmación de 128 bytes no tiene respaldo en la lección ni en los fragmentos.",
     suggestion: "Eliminar la garantía sobre 128 bytes.",
   }] };
   const model = jsonModel(expected);
@@ -86,7 +86,7 @@ test("no aprueba resultados contradictorios ni rechazos sin correcciones", async
     { ...output.review, approved: false },
     { ...output.review, needsMoreEvidence: true },
     { ...output.review, missingEvidence: "Falta evidencia de la solución." },
-    { ...output.review, corrections: [{ target: "exercise" as const, issue: "Solución incorrecta", suggestion: "Corregirla" }] },
+    { ...output.review, corrections: [{ target: "exercise" as const, excerpt: null, issue: "Solución incorrecta", suggestion: "Corregirla" }] },
   ]) {
     const checked = await revisarRefuerzo({ ...input, reinforcement: output.reinforcement }, { model: jsonModel(review) });
     assert.equal(checked.approved, false);
@@ -109,7 +109,7 @@ test("rechaza entradas sin error, sin evidencia o ambiguas antes de llamar al mo
 
 test("permite corregir con el borrador y la revisión anterior", async () => {
   const review: Review = { ...output.review, approved: false, corrections: [{
-    target: "exercise", issue: "Falta una pista específica.", suggestion: "Contrastar &x con *p.",
+    target: "exercise", excerpt: null, issue: "Falta una pista específica.", suggestion: "Contrastar &x con *p.",
   }] };
   const model = jsonModel(output.reinforcement);
   await redactarRefuerzo({ ...input, previousReinforcement: output.reinforcement, review }, { model });

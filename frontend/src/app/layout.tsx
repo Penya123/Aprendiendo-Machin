@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next, Courier_Prime, Literata } from "next/font/google";
+import { ScrollFallback } from "@/components/ScrollFallback";
 import { SiteHeader } from "@/components/SiteHeader";
 import { colorSchemeInitScript } from "@/lib/color-scheme";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/config";
 import { introInitScript } from "@/lib/intro";
+import { scrollInitScript } from "@/lib/scroll-fallback";
 import "./globals.css";
 
 // next/font aloja las fuentes y genera fallbacks con métricas ajustadas (sin saltos de diseño).
@@ -43,7 +45,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: el script de <head> puede añadir data-color-scheme o data-intro antes de hidratar.
+    // suppressHydrationWarning: el script de <head> puede añadir data-color-scheme, data-intro o data-scroll antes de hidratar.
     <html
       lang="es"
       className={`${atkinson.variable} ${atkinsonMono.variable} ${literata.variable} ${courier.variable}`}
@@ -54,6 +56,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: colorSchemeInitScript }} />
         {/* Marca la entrada de la portada antes del primer pintado, para que no se vea la página debajo. */}
         <script dangerouslySetInnerHTML={{ __html: introInitScript }} />
+        {/* Sin animaciones ligadas al scroll en el navegador, activa su respaldo (ver lib/scroll-fallback.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: scrollInitScript }} />
       </head>
       <body className="flex min-h-dvh flex-col overflow-x-clip font-sans antialiased">
         <a
@@ -62,6 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Saltar al contenido
         </a>
+        <ScrollFallback />
         <SiteHeader />
         <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
           {children}

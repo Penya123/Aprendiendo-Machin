@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api-client";
+import type { CourseLevel } from "@/lib/contracts";
+import { LEVEL_LABEL } from "@/lib/status";
 import { rememberCourse } from "@/lib/recent-courses";
 import { useUserInvalidSync } from "@/lib/use-user-invalid-sync";
 import { AlertIcon } from "./Icons";
@@ -15,6 +17,7 @@ export function TopicForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState("");
+  const [level, setLevel] = useState<CourseLevel>("beginner");
   const [pending, setPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const id = useId();
@@ -32,7 +35,7 @@ export function TopicForm() {
     setPending(true);
     setSubmitError(null);
     try {
-      const { courseId } = await api.createCourse(value);
+      const { courseId } = await api.createCourse(value, level);
       rememberCourse({ id: courseId, topic: value });
       router.push(`/courses/${courseId}`, { transitionTypes: ["nav-forward"] });
     } catch (err) {
@@ -46,18 +49,39 @@ export function TopicForm() {
       {/* Datos de la ficha y la raya roja */}
       <div className="ficha-cabecera flex items-baseline justify-between gap-4 px-5 pt-4 pb-2.5 sm:px-8">
         <span className="dato text-ink-muted">Ficha nueva</span>
-        <span className="dato hidden text-ink-muted sm:inline">3 lecciones para principiantes</span>
+        <span className="dato hidden text-ink-muted sm:inline">Un curso a tu nivel</span>
       </div>
 
       <div className="px-5 pt-6 pb-7 sm:px-8 sm:pt-8 sm:pb-9">
         <h1 className="heading max-w-[16ch] text-[clamp(2.3rem,1.4rem+3.6vw,4.1rem)] leading-[1.02]">
           <label htmlFor={inputId}>¿Qué quieres aprender hoy?</label>
         </h1>
-        <p id={hintId} className="renglones mt-4 max-w-[54ch] font-serif text-[1.15rem] leading-[2.25rem] text-ink-muted">
-          Escribe un tema y te preparamos tres fichas de lección, cada una con sus fuentes, un ejercicio y un quiz.
-        </p>
+        {/* El nivel va al lado del texto; en pantallas angostas, debajo */}
+        <div className="mt-4 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+          <p id={hintId} className="renglones max-w-[54ch] lg:flex-1 font-serif text-[1.15rem] leading-[2.25rem] text-ink-muted">
+            Escribe una materia o un tema y elige tu nivel. Investigamos las fuentes y preparamos un índice con las lecciones que necesitas.
+          </p>
+          <fieldset disabled={pending} className="min-w-0 sm:max-w-[24rem] lg:w-[23rem] lg:shrink-0">
+            <legend className="mb-2 text-sm font-bold">¿Cuánto sabes del tema?</legend>
+            <div className="grid rounded-md border min-[360px]:grid-cols-[repeat(3,auto)] border-line-strong bg-surface p-1">
+              {(Object.entries(LEVEL_LABEL) as [CourseLevel, string][]).map(([value, label]) => (
+                <label key={value} className="nivel">
+                  <input
+                    type="radio"
+                    name="level"
+                    value={value}
+                    checked={level === value}
+                    onChange={() => setLevel(value)}
+                    className="absolute inset-0 cursor-[inherit] appearance-none opacity-0"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-start">
           <div className="flex-1">
             <input
               ref={inputRef}

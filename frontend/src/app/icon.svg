@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Libro abierto con un separador rojo de sello: una lección para leer. -->
+  <rect width="32" height="32" rx="6" fill="#1f2a44"/>
+  <path d="M15 10C12.5 8 9 7 4 7v16c5 0 8.5 1 11 3z" fill="#fff"/>
+  <path d="M17 10c2.5-2 6-3 11-3v16c-5 0-8.5 1-11 3z" fill="#fff"/>
+  <path d="M20 4h5v12l-2.5-2.5L20 16z" fill="#c4302b"/>
+</svg>

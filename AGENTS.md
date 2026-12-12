@@ -6,17 +6,17 @@ Este archivo es el punto de partida de las sesiones de Codex, Claude u otro asis
 
 Una persona escribe únicamente **qué quiere aprender** y recibe un curso que puede empezar a estudiar en la web. El agente encuentra las fuentes, arma el plan y entrega las lecciones escritas, los ejercicios y el quiz. La app guarda el progreso y prepara una práctica enfocada en un error que cometió el alumno.
 
-**Usuario principal de la demo:** una persona autodidacta. La entrada obligatoria es un solo campo, `topic`. El valor por defecto de la demo es un minicurso de **tres lecciones para principiantes**. El tema de referencia para grabar es **«Punteros en C»**. La generación debe funcionar para otros temas y el equipo probará al menos uno adicional.
+**Usuario principal de la demo:** una persona autodidacta. La entrada obligatoria es `topic`; el nivel es opcional: Principiante (por defecto), Intermedio o Avanzado. El Investigador delimita el temario antes del índice y el Diseñador decide entre 1 y 20 lecciones según el alcance y el nivel. El tema de referencia para grabar es **«Punteros en C»**. La generación debe funcionar para otros temas y el equipo probará al menos uno adicional.
 
 **Recorrido de entrega**
 
 1. En una sesión nueva, escribir «Punteros en C» y pulsar **Generar curso**.
-2. Ver el índice en cuanto se guarde y abrir una lección conforme esté lista. El minicurso terminado contiene tres lecciones, ejemplos, ejercicios y un quiz funcional.
+2. Ver el índice en cuanto se guarde y abrir una lección conforme esté lista. El curso terminado contiene las lecciones del índice, ejemplos, ejercicios y un quiz funcional.
 3. Abrir una fuente que el agente encontró y que respalda una explicación de la lección.
 4. Contestar una pregunta del quiz, ver el resultado y, ante un error, abrir la práctica de refuerzo que el agente agregó al curso.
 5. Recargar y comprobar que el curso y el intento siguen disponibles.
 
-**Ampliaciones tras completar el recorrido:** duración y nivel configurables, carga de temarios, modo docente con Classroom y Forms, e integración con Deska para el bono. Si el tiempo aprieta, integrar y grabar el recorrido principal tiene prioridad. El esquema de datos ya reserva `level` y `lesson_count` en `courses` (por defecto `beginner` y `3`), así que la ampliación de duración y nivel no necesita migración.
+**Ampliaciones tras completar el recorrido:** duración configurable, carga de temarios, modo docente con Classroom y Forms, e integración con Deska para el bono. Si el tiempo aprieta, integrar y grabar el recorrido principal tiene prioridad. El nivel se guarda en `courses.level`. La migración `0003_adaptive_course_outline.sql` permite `lesson_count=null` antes del índice y guarda su total real de forma atómica.
 
 ## Tecnologías del MVP y configuración inicial
 
@@ -72,7 +72,7 @@ AGENTS=mock                       # mock o real (real usa AI Gateway y tiene cos
 **Configuración de Supabase**
 
 1. En el panel de Supabase, activar **Anonymous sign-ins** (Authentication → Sign In / Providers). Sin esto no hay sesión anónima y RLS bloquea todo.
-2. Aplicar en orden las migraciones de `supabase/migrations/` (`0001`, `0002`) con `supabase db push` o pegándolas en el SQL Editor.
+2. Aplicar en orden las migraciones de `supabase/migrations/` (de `0001` a `0004`) con `supabase db push` o pegándolas en el SQL Editor.
 3. Opcional: si el frontend se suscribe con `supabase.channel(...)` para ver el índice y el estado sin polling, descomentar la última línea de la migración, que agrega `courses`, `units`, `reinforcements` y `workflow_events` a la publicación de Realtime.
 
 Backend prepara la configuración compartida y comprueba que `npm run dev -w backend` arranque la API y el worker en local, y `npm run dev -w frontend` la interfaz. Agentes prueba una llamada estructurada y una búsqueda desde el backend. Frontend y Evaluación pueden arrancar con los ejemplos de la API (`packages/contracts/src/fixtures/`) mientras se conectan los servicios. El frontend ya trae un **modo demo**: si `NEXT_PUBLIC_API_URL` está vacío, usa una API simulada en el navegador (`frontend/src/lib/mock-api.ts`) que imita el contrato completo, incluido el refuerzo tras un error. Al definir la variable pasa a llamar al backend real sin otros cambios. Usar Playwright para automatizar el recorrido si queda margen tras la prueba manual.
@@ -94,6 +94,8 @@ supabase/                         # BACKEND
   migrations/
     0001_init.sql                 # esquema inicial + RLS
     0002_courses_solo_servidor.sql
+    0003_adaptive_course_outline.sql
+    0004_autonomous_generation.sql
 packages/
   contracts/                      # COMPARTIDO, lo publica Backend primero (@deskathon/contracts)
     package.json
@@ -175,7 +177,7 @@ La pieza clave es `packages/contracts/`. Backend la sube en los primeros 30 minu
 | **Investigador** | Objetivo de aprendizaje y, si corresponde, qué evidencia faltó. | Resultados de una búsqueda real con título, URL y fragmentos. La app asigna los IDs de fuente. |
 | **Revisor** | Borrador, afirmaciones, preguntas y fragmentos de evidencia. | Aprobación o correcciones puntuales, con indicación de si falta buscar evidencia. |
 
-El workflow coordina `planear → investigar → redactar → revisar → guardar`. En cada lección, el backend comprueba que las citas apunten a fuentes recuperadas para esa unidad. La base de datos lo refuerza: `citations` tiene una clave foránea compuesta `(unit_id, source_id)` hacia `sources`, así que una cita a una fuente de otra unidad falla al insertarse. Si falta evidencia, la unidad vuelve al Investigador. Si requiere una corrección, vuelve al Diseñador. Se aplican hasta dos rondas automáticas de corrección (contadas en `units.revision_round`); si sigue sin aprobación, la unidad queda en `needs_review` y no se muestra al alumno. Las lecciones de un curso se generan de una en una, en orden, para no rebasar el límite de AI Gateway (5 peticiones por minuto con `openai/gpt-5-mini`). Conservar las unidades ya listas y actualizar por ID al reintentar.
+El workflow coordina `investigarTemario → planear → investigar cada lección → redactar → revisar → guardar`. En cada lección, el backend comprueba que las citas apunten a fuentes recuperadas para esa unidad. La base de datos lo refuerza: `citations` tiene una clave foránea compuesta `(unit_id, source_id)` hacia `sources`, así que una cita a una fuente de otra unidad falla al insertarse. Si falta evidencia, la unidad vuelve al Investigador. Si requiere una corrección, vuelve al Diseñador. Tras dos correcciones sin aprobación, la lección se compacta, después se fusiona con la siguiente y, si tampoco basta, el curso se cierra (ver «Generación autónoma y secuencial»). Las lecciones de un curso se generan de una en una, en orden, con guardado progresivo. Una FIFO por modelo compartida entre todos los cursos del proceso limita los envíos a cinco intentos por ventana móvil de 60 segundos, incluidos los reintentos. Conservar las unidades ya listas y actualizar por ID al reintentar.
 
 Las respuestas correctas del quiz se guardan en el servidor, en `question_answers`, que el cliente no puede leer. La calificación de opción múltiple se calcula en código. El resultado identifica el objetivo fallado, con el que el Diseñador produce una práctica y el Revisor comprueba su explicación antes de mostrarla. Registrar acciones reales del workflow para la demo en `workflow_events` sin mostrar razonamiento interno del modelo.
 
@@ -210,7 +212,7 @@ El responsable de backend publica los tipos compartidos al arrancar en `packages
 
 | Ruta | Contrato mínimo | Responsable |
 | --- | --- | --- |
-| `POST /api/courses` | `{ topic }` → `202` con `{ courseId }`. | Backend |
+| `POST /api/courses` | `{ topic, level? }` → `202` con `{ courseId }`. `level` omitido usa `beginner`. | Backend |
 | `GET /api/courses/:courseId` | Título, estado del curso, lista ordenada de unidades con `id`, `title` y `status`, y `events` con la actividad de los agentes. | Backend |
 | `GET /api/units/:unitId` | Lección, ejercicio, fuentes y preguntas con sus opciones (sin la respuesta correcta). Incluir en `latestResult` la última respuesta del alumno a cada pregunta y en `reinforcements` sus prácticas con su estado. | Backend, con el contrato de evaluación |
 | `POST /api/units/:unitId/quiz-attempts` | `{ answers: [{ questionId, optionId }] }` → puntuación, resultado por pregunta con su objetivo fallado y `reinforcements` con el estado de cada práctica. | Evaluación |
@@ -218,7 +220,7 @@ El responsable de backend publica los tipos compartidos al arrancar en `packages
 **Estados**
 
 - Unidades y prácticas de refuerzo: `queued`, `generating`, `ready`, `needs_review` y `failed`.
-- Cursos: `queued`, `generating`, `ready`, `partial` (alguna unidad quedó en `needs_review` o `failed`) y `failed`.
+- Cursos: `queued`, `generating`, `ready`, `partial` (hay lecciones aprobadas, pero quedó algún objetivo sin cubrir; el motivo está en `error`) y `failed`.
 
 Los ejemplos válidos del plan, de una lección lista y de un intento fallido viven en `packages/contracts/src/fixtures/` (`plan.json`, `unit-ready.json`, `attempt-failed.json`, entre otros; ver `packages/contracts/README.md`). Esos datos de prueba permiten que la interfaz y la evaluación avancen en paralelo. La entrega se graba con generación y búsqueda reales.
 
@@ -243,7 +245,7 @@ Los roles se asignan a personas. Cada persona puede usar su propio asistente de 
 
 1. **Primeros 20–30 minutos.** Asignar una persona a cada rol, compartir el repo, aplicar la migración y publicar `packages/contracts/` con rutas, tipos y un fixture por respuesta. Cada persona puede empezar su parte con este archivo y una rama propia.
 2. **Primer recorrido integrado.** Una entrada real crea un curso, el workflow genera una lección con fuente y el navegador la abre. Conectar esto en cuanto cada capa tenga lo mínimo.
-3. **Entrega base.** Terminar las tres lecciones, calificar el quiz y generar el refuerzo. Probar un segundo tema, recargar el curso y comprobar cómo se ve cuando una generación falla.
+3. **Entrega base.** Terminar las lecciones del índice, calificar el quiz y generar el refuerzo. Probar un segundo tema, recargar el curso y comprobar cómo se ve cuando una generación falla.
 4. **Primera grabación.** Mostrar un tema escrito desde una sesión nueva, el curso terminado, una fuente y una práctica que aparece tras el error. La actividad del agente debe corresponder a acciones reales registradas en `workflow_events`. Después de grabar esta versión, dedicar el margen al panel y al pulido.
 
 ## Cómo empezar cada sesión con un asistente
@@ -268,7 +270,7 @@ Actualizado el viernes 11 de diciembre de 2026. **Entrega: sábado 12 a las 11:0
 
 | Parte | Estado |
 | --- | --- |
-| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen. `packages/contracts` usa su propio TypeScript 7. `npm run typecheck` pasa en los tres workspaces y `npm test` pasa 72 pruebas (59 del backend, 6 de contratos, 7 del frontend). |
+| Monorepo con npm workspaces | Listo. La raíz fija `typescript@^5` para que ESLint y Next funcionen; `packages/contracts` usa su propio TypeScript 7. `npm run typecheck` pasa en los tres workspaces y `npm test` pasa 118 pruebas (11 del frontend, 7 de ellas de Deska; 100 del backend y 7 de contratos). |
 | `packages/contracts/` | Listo: esquemas Zod, tipos, fixtures y pruebas. Guía de uso en `packages/contracts/README.md`. |
 | `frontend/` | Listo para integrar: recorrido completo (tema → índice → lección con fuentes → quiz → refuerzo → recarga), usando `@deskathon/contracts`. Sin `NEXT_PUBLIC_API_URL` funciona en modo demo. Estilo «fichero de biblioteca» (ver «Estilo visual»). Tema claro por defecto, con interruptor al modo oscuro. El sondeo sigue tras un fallo pasajero de red o del servidor (ver «Decisiones»). |
 | `backend/` · API y workflow | Escritos: crear curso, consultar curso y lección, calificar el quiz, cola local y generación con agentes simulados o reales (`AGENTS=mock` o `AGENTS=real`). Probados el 11 de diciembre contra el proyecto real de Supabase, con sesión anónima y a través de `https://aprendiendo-machin.duckdns.org`: curso, lecciones, quiz, refuerzo y recarga. |
@@ -279,7 +281,7 @@ Actualizado el viernes 11 de diciembre de 2026. **Entrega: sábado 12 a las 11:0
 | Supabase | Confirmado en el proyecto real: las migraciones están aplicadas y **Anonymous sign-ins** funciona. |
 | Entregables | README con instalación y uso de Deska. Quedan el guion, el video final de hasta 2 minutos y la descripción. El repo ya es público. |
 | Pruebas e2e y bono | El lector SDK 8 en `deska-panel/` se carga sin compilación. Se probó la descarga en Edge y las tres acciones en Deska 2.10 con «Try an action» y el ejemplo «Punteros en C». Pendiente probar una tarea supervisada con un agente autenticado. `e2e/` sigue reservado para el recorrido completo. |
-| Ampliaciones | Nivel y duración configurables, carga de temarios y Classroom: se retoman después de grabar el recorrido principal. |
+| Ampliaciones | Nivel configurable e índice adaptativo implementados en esta rama. Duración configurable, carga de temarios y Classroom siguen pendientes. |
 
 Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el plan inicial; para el despliegue vale la fila «Despliegue del backend».
 
@@ -295,7 +297,7 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 - Colores en `frontend/src/app/globals.css` con `light-dark()`: suelo gris acero (`--paper`), fichas (`--surface`), tinta (`--ink`), cajón (`--cajon`), renglones azules (`--renglon`) y **rojo de sello** (`--sello`), el único color de acción: botones (`.btn-sello`), enlaces (`.link`), foco, marcas `[S1]` y borde de la práctica de refuerzo.
 - Fuentes con `next/font`: **Literata** (lecciones y titulares, `.heading`), **Atkinson Hyperlegible Next** (interfaz), **Courier Prime** solo para datos de ficha (`.dato`: clasificación, fechas, horas, refs) y **Atkinson Hyperlegible Mono** para el código.
 - Los estados son **sellos de goma** (`.sello`, en `StatusBadge`): lo terminado va entintado y lo pendiente en **lápiz** punteado (`.lapiz`). Siempre con texto, nunca solo color. Las mayúsculas solo existen dentro del sello.
-- Movimiento: la ficha principal sube del cajón al cargar (`.sube`), el sello se estampa una vez (`.sella`) y el objetivo de la lección se subraya en rojo (`.objetivo`). Todo se detiene con `prefers-reduced-motion` **Parallax** (`.px` + `.px-fondo`/`.px-medio`/`.px-frente`/`.px-sello`/`.px-placa` en `globals.css`): con animaciones nativas ligadas al scroll, en la portada las fichas de atrás y las pestañas se hunden mientras la ficha nueva sale del cajón y el sello se acerca; en el curso, la ficha de la etiqueta sale de su portaetiquetas. Es mejora progresiva (`@supports` + movimiento reducido): sin soporte queda quieto. El texto nunca se mueve con el scroll. La portada es larga: pared de cajones de fondo con parallax (`.pared`), historia fija en pantalla desde 1024px (`.historia`, 400vh) donde una ficha se arma con el scroll (fuentes, renglones, sello «Revisada», ficha de práctica), un hilo rojo que se dibuja de `[S1]` a su fuente (`.respaldo`) y un cierre con fichas que suben (`.cierre`). En la app: cabecera fija con sombra al bajar (`.cabecera`), barra roja de lectura en la lección (`.lectura-progreso`), fichas que entran al aparecer (`.entra`) y transiciones entre páginas con `<ViewTransition>` de React (`components/PageTransition.tsx`, en cada `page.tsx`): los enlaces que avanzan llevan `transitionTypes={["nav-forward"]}` y los que vuelven `["nav-back"]`. Con la cabecera fija, las anclas usan `scroll-mt-24` y lo sticky `top-24`.
+- Movimiento: la ficha principal sube del cajón al cargar (`.sube`), el sello se estampa una vez (`.sella`) y el objetivo de la lección se subraya en rojo (`.objetivo`). Todo se detiene con `prefers-reduced-motion` **Parallax** (`.px` + `.px-fondo`/`.px-medio`/`.px-frente`/`.px-sello`/`.px-placa` en `globals.css`): con animaciones nativas ligadas al scroll, en la portada las fichas de atrás y las pestañas se hunden mientras la ficha nueva sale del cajón y el sello se acerca; en el curso, la ficha de la etiqueta sale de su portaetiquetas. Los efectos de scroll van dentro de `@variant ligado-al-scroll` y declaran `--linea` (línea de tiempo) y `--rango` en lugar de `animation-timeline` y `animation-range`: así son nativos donde hay soporte y, donde no (Firefox anterior a 159, Safari anterior a 26), los mueve `lib/scroll-fallback.ts`. Un efecto nuevo se añade también a la lista final `:is(...)` de ese bloque y, si usa una `view-timeline` con nombre, a `NAMED_TIMELINES`. Con movimiento reducido quedan quietos. El texto nunca se mueve con el scroll. La portada es larga: pared de cajones de fondo con parallax (`.pared`), historia fija en pantalla desde 1024px (`.historia`, 400vh) donde una ficha se arma con el scroll (fuentes, renglones, sello «Revisada», ficha de práctica), un hilo rojo que se dibuja de `[S1]` a su fuente (`.respaldo`) y un cierre con fichas que suben (`.cierre`). En la app: cabecera fija con sombra al bajar (`.cabecera`), barra roja de lectura en la lección (`.lectura-progreso`), fichas que entran al aparecer (`.entra`) y transiciones entre páginas con `<ViewTransition>` de React (`components/PageTransition.tsx`, en cada `page.tsx`): los enlaces que avanzan llevan `transitionTypes={["nav-forward"]}` y los que vuelven `["nav-back"]`. Con la cabecera fija, las anclas usan `scroll-mt-24` y lo sticky `top-24`.
 - **Entrada de la portada** (`components/IntroCajon.tsx`, `lib/intro.ts` y `.intro` en `globals.css`): al abrir o recargar `/`, un cajón se abre en 3D, se pasan sus fichas y sale la «Ficha nueva», que es el formulario real. Dura 4.2 s (`--intro-t`) y se salta con clic, tecla, scroll o «Saltar»; no aparece con movimiento reducido, con ancla ni al volver desde un curso. Las pruebas e2e deben pulsar «Saltar» o usar `reducedMotion: "reduce"`.
 - Renglones (`.renglones`) solo detrás de párrafos cortos con `leading-[2.25rem]`, nunca bajo la lectura larga. Radios: 4px controles, 6px fichas, 14px cajón.
 - Textos en minúscula de oración y con verbos claros («Generar curso», «Ver la solución»). Los objetivos se muestran como «Al terminar podrás …» si empiezan con un verbo en infinitivo; conviene que el Diseñador los escriba así.
@@ -311,10 +313,12 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 - `lessonSchema` y `answerKeyFixture` contienen respuestas correctas. El backend debe construir la respuesta de la unidad con `getUnitResponseSchema`, que no las incluye.
 - Los fragmentos de las fuentes en los fixtures son textos de ejemplo, no citas literales. No usarlos en la grabación.
 - Las prácticas en `needs_review` traen contenido y se muestran con un aviso. Las **lecciones** en `needs_review` no se muestran ni se puede contestar su quiz.
-- Todo termina en un estado final. Cada trabajo tiene 2 intentos; después, la unidad o el curso pasa a `failed`. Si no, el frontend sondearía para siempre.
-- Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección. Si persiste tras las dos rondas, la lección queda en `needs_review`.
+- Todo termina en un estado final. Un trabajo de lección admite 5 entregas sin avanzar y los demás 2 (`MAX_ATTEMPTS` en `queue.ts`); después el curso se cierra. Si no, el frontend sondearía para siempre.
+- Una cita inválida (`LessonEvidenceError`) cuenta como una ronda de corrección, igual que un rechazo del Revisor.
 - **Solo se publican las lecciones aprobadas por el Revisor.** Una lección en `needs_review` aparece en el índice sin poder abrirse; la API no devuelve su contenido y su quiz responde `409 unit_not_ready`. La regla está en `isReadable` (`backend/src/db/repositories/units.ts`) y `canOpenUnit` (`frontend/src/components/CourseIndex.tsx`).
-- **Generación secuencial:** `planCourse` encola solo la primera lección pendiente y cada unidad encola la siguiente al terminar, también si falla (`enqueueNextUnit` en `backend/src/workflows/generate-course.ts`).
+- **Índice adaptativo:** `lessonCount` es `null` antes del plan y después coincide con `units.length`. `save_course_plan` (migración `0003`) guarda metadatos y unidades en una transacción; el primer índice gana y se conserva al reintentar. La cola local deduplica trabajos pendientes o en curso.
+- **Estudiar mientras se genera:** en cuanto hay una lección lista y quedan otras pendientes, la portada del curso muestra «La lección N ya está lista» con el botón para empezarla (`StartWhileWaiting` en `frontend/src/components/CourseScreen.tsx`). Al terminar la generación queda solo el botón.
+- **Generación secuencial:** la siguiente lección solo se encola cuando la actual está publicada como `ready`. Lo decide únicamente `advanceCourse` (`backend/src/workflows/generate-course.ts`); una lección que agota sus intentos cierra el curso.
 - **Refuerzo:** hay una sola práctica por alumno, unidad y objetivo. Repetir el mismo error devuelve la que ya existe; solo se vuelve a generar si quedó en `failed`. El Revisor tiene una ronda de corrección y no se buscan fuentes nuevas.
 - Si la lección está en `needs_review`, su práctica también queda en `needs_review` aunque el Revisor la apruebe, porque se revisa contra esa lección.
 - Si la cola falla al pedir la práctica, el alumno recibe su calificación y la práctica aparece en `failed`.
@@ -323,7 +327,7 @@ Las secciones anteriores que describen Lambda, API Gateway y SQS reflejan el pla
 
 **Probar el backend en local**
 
-1. Aplicar las migraciones `0001` y `0002`, y activar **Anonymous sign-ins** en Supabase.
+1. Aplicar las migraciones de `0001` a `0004`, y activar **Anonymous sign-ins** en Supabase.
 2. Copiar `backend/.env.example` a `backend/.env` y completar `SUPABASE_URL` y `SUPABASE_SECRET_KEY`.
 3. `npm run dev -w backend` arranca la API y el worker en `http://localhost:8787`. `GET /health` comprueba que responde.
 4. En `frontend/.env.local`, definir `NEXT_PUBLIC_API_URL=http://localhost:8787` y las dos variables públicas de Supabase; luego `npm run dev -w frontend`.
@@ -332,7 +336,7 @@ La cola local vive en memoria. Al reiniciar, la API retoma los cursos y las prá
 
 **Siguiente para cada rol**
 
-- **Agentes:** `planearCurso({ topic, level, lessonCount })` ya usa `planSchema` y se conecta a `createRealAgents().planear`. Si la cantidad difiere, lanza `CoursePlanError` (`expected`, `actual`) y el workflow puede reintentar. `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo` reutilizan los contratos compartidos; la firma y ejemplos están en `backend/src/agents/README.md`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
+- **Agentes:** `investigarTemario({ topic, level? })` recupera fuentes antes del índice. `planearCurso({ topic, level?, sources })` usa `planSchema` y decide entre 1 y 20 unidades; ya no recibe `lessonCount` ni exporta `CoursePlanError`. Ambas funciones se conectan a `createRealAgents()`. `generarRefuerzo`, `redactarRefuerzo` y `revisarRefuerzo` reutilizan los contratos compartidos; la firma y ejemplos están en `backend/src/agents/README.md`. `mergeResearch` ya se usa en producción desde `examples/lesson-flow.ts`: conviene moverla fuera de `examples/` sin cambiar su comportamiento.
 - **Evaluación:** la ruta del quiz ya existe (`backend/src/http/routes/quiz-attempts.ts`, con `backend/src/evaluation/`). Sigue probar el recorrido real con «Punteros en C» y un segundo tema, y preparar el guion y la grabación.
 - **Backend:** integrar `fix/backend` en `main` (nginx, servicio de systemd y generación secuencial). La API ya corre en la EC2 y `https://aprendiendo-machin.duckdns.org/health` responde 200. Falta corregir `NEXT_PUBLIC_SUPABASE_URL` en Vercel y redesplegar.
 - **Frontend:** recorrer la demo en https://aprendiendo-machin.vercel.app, también en móvil, cuando Vercel tenga la URL correcta de Supabase. Hecho: el sondeo sobrevive a fallos pasajeros, `typecheck` es `next typegen && tsc --noEmit` y las marcas `[S1]` se enlazan o se ocultan.
@@ -472,3 +476,52 @@ en `backend/src/agents/model.ts`; no volver a GPT-5.4 mini al integrar cambios.
 - Pasaron el typecheck de los tres workspaces y 53 pruebas (33 de agentes,
   14 de integración/backend y 6 de contratos), tras `npm ci` y
   `npm exec -w frontend -- next typegen` dentro de `shell.nix`.
+
+
+### Índices adaptativos y nivel — contexto vigente
+
+Este apartado sustituye las firmas históricas con `lessonCount` de las validaciones anteriores.
+
+- Rama `feat/adaptive-course-outline`, desde `origin/main` en `3e7f2aa`; se revisó el árbol limpio antes de empezar. Los commits son locales; el usuario hace el push.
+- Ya existían los tres niveles, su propagación por lección, la generación secuencial, el quiz, el refuerzo y el sondeo tolerante a fallos. Se conservaron esas funciones.
+- `POST /api/courses` acepta `{ topic, level? }`, valida el enum y guarda el nivel. La portada ofrece los tres niveles con Principiante seleccionado; muestra el total solo al existir el índice. El nivel se elige con tres opciones a la vista (`input[name=level]` de tipo radio, clase `.nivel`), al lado del texto de introducción; la barra del tema y el botón comparten renglón.
+- Nueva exportación `investigarTemario`: reutiliza el adaptador de Parallel Search y sus resultados nativos. Busca temarios, conceptos y prerrequisitos según tema y nivel. El Diseñador recibe los fragmentos y decide el índice (1–20), sin cantidad exacta de entrada.
+- `planCourse` no replantea un curso con unidades existentes. Guarda por RPC y encola las unidades reales en secuencia, conservando el nivel para investigación, redacción y revisión.
+- **Antes del deploy:** detener el worker anterior, aplicar `supabase/migrations/0003_adaptive_course_outline.sql`, desplegar el código nuevo y reiniciar el backend. Es necesario coordinar ese cambio porque los cursos sin índice pasan a tener `lesson_count=null`. No se aplicó la migración al proyecto remoto durante esta tarea.
+- La migración conserva filas e IDs de unidades, intentos y refuerzos, ajusta el total de cursos anteriores al índice existente y usa un bloqueo por curso para guardar título, resumen, total y unidades en una sola transacción. Un reintento o un escritor concurrente no mezcla índices. La función solo puede ejecutarla `service_role`.
+- El demo conserva la clave `aprendiendo:demo:v2`. Los cursos nuevos guardan `outline` y una versión de fixture; los anteriores siguen usando los fixtures legados con sus preguntas e intentos. Los datos simulados cubren los tres niveles y cantidades de 1/6 unidades.
+- `npm run typecheck` pasó en todos los workspaces y `npm test` pasó 78 pruebas. El test de PostgreSQL desechable comprobó migración, 1/6 unidades, rollback, permisos, datos anteriores y dos escritores concurrentes:
+  `nix develop -f shell.nix --arg withDatabaseTests true -c bash supabase/test/adaptive-course-outline.sh`.
+- Se probaron los agentes reales con la clave del servidor: «Operador de dirección en C» en Principiante y «Probabilidad y estadística» en Intermedio. El último plan eligió 5 y 13 unidades respectivamente; el número puede variar entre ejecuciones. Cada búsqueda recuperó cinco fuentes. Se revisaron tema, objetivos y progresión. El índice amplio cubrió probabilidad condicional, variables, distribuciones, inferencia y modelos estadísticos.
+- Informe privado de esa validación: `/tmp/deskathon-agents/adaptive-plans.json`, con fragmentos, IDs de búsqueda y tiempos. Las búsquedas tardaron 30898/26136 ms; una revisión de los índices con esa misma evidencia tardó 14732/20719 ms. No se generaron ni guardaron cursos nuevos en el despliegue durante esta prueba.
+- Firefox headless comprobó los tres niveles, envío al demo, índices de 1/6 unidades y recarga, con viewports CSS reales de 1440/768/390 px, sin desbordamiento horizontal ni errores de navegador. Capturas e informe en `/tmp/deskathon-adaptive-outline/`. La prueba reproducible está en `frontend/scripts/check-outline.mjs`; ver `frontend/scripts/README.md`.
+
+### Limitador compartido de AI Gateway
+
+- Rama `feat/ai-gateway-rate-limit`, creada con el árbol limpio desde `origin/main` en `7ff179e`, después de actualizar las referencias. Los commits son locales; no se hace push ni se modifica el despliegue de AWS.
+- `backend/src/agents/rate-limit.ts` contiene `ModelRequestLimiter` y el singleton `gatewayRequestLimiter`. Una FIFO por ID de modelo admite hasta cinco inicios en una ventana móvil de 60 s, compartidos entre todos los cursos del proceso. Cuenta también los reintentos y aprovecha cada cupo al liberarse, sin esperar lotes ni respuestas de otras llamadas.
+- `agentSettings` conecta el limitador en `doGenerate` para todas las llamadas actuales a `generateText`, incluida la búsqueda nativa con Parallel Search. La inyección explícita de modelos sigue disponible para las pruebas sin red.
+- Se revisó AI SDK 7.1.4 instalado: sus reintentos se ejecutan fuera de `doGenerate` y su cálculo de espera descarta ciertos `Retry-After` de 60 s o más. Ahora `maxRetries=0`; el limitador hace hasta tres reintentos tras un 429, reencolándolos y contando cada inicio. Otros errores transitorios conservan un reintento.
+- Un 429 pausa los nuevos envíos de su modelo según `Retry-After`, en segundos o fecha HTTP, también si las cabeceras están en `cause`. Sin cabecera válida aplica backoff de 2/4/8 s; el último fallo también pausa al resto de cursos (16 s si no hay cabecera). Un error agotado vuelve al workflow, que conserva sus dos entregas por trabajo y el cierre en `failed`.
+- El timeout de 120 s empieza al enviar cada intento; esperar cupo no lo consume. El `abortSignal` del llamador puede cancelar la espera. Cada entrada conserva su contexto asíncrono para no atribuir los registros a otro curso al dispararse un timer.
+- Se mantienen el plan previo a las lecciones, la investigación previa al borrador, la revisión posterior, la generación secuencial dentro de cada curso y el guardado progresivo. Los cursos independientes comparten los tres trabajos concurrentes que permite la cola actual.
+- La configuración versionada de AWS es EC2 con un solo proceso Node (`src/local.ts`) para API y cola, ejecutado por `backend/infra/systemd/aprendiendo-backend.service`. El limitador vive en RAM y no coordina varias réplicas, procesos, reinicios ni consumidores externos de la misma cuenta. La consulta SSH de solo lectura no pudo verificar el host por faltar una clave de host conocida; queda pendiente confirmar el proceso realmente desplegado.
+- Pasaron las **86 pruebas del backend** y `npm run typecheck -w backend`, dentro de `shell.nix`. Los relojes simulados cubren cinco inicios juntos, sexto en espera, 12 llamadas FIFO, cupos individuales, cuotas por modelo, cursos concurrentes, Retry-After de 90 s y fecha HTTP, backoff sin cabecera o inválida, cancelación, timeout tras esperar más de 120 s, contexto asíncrono y cierre al agotar reintentos. Un 503 espera su backoff fuera de la FIFO y permite iniciar otras llamadas listas.
+- La validación en vivo se reproduce con `nix develop -f shell.nix -c npm run agents:concurrent -w backend`. Usa la clave del servidor y dos cursos simultáneos con los agentes, cola y workflow reales, pero repositorios de prueba en memoria. Guarda checkpoints y resultados privados (0600) en `/tmp/deskathon-agents/concurrent-courses.json`; no escribe en Supabase ni llama al backend desplegado.
+- Validación real final: los cursos «Qué elemento químico representa H en la tabla periódica» y «Qué elemento químico representa O en la tabla periódica» terminaron en `ready`, con 1 y 4 lecciones. Duraron 271921 ms y 511806 ms desde el inicio compartido. Se registraron 28 intentos, incluidos tres HTTP 429 recuperados; el máximo fue cinco inicios por ventana móvil. Se conservaron las lecciones ya guardadas mientras las siguientes seguían generándose.
+- El informe usa `timestampSource=limiter-admission`: registra la misma marca que consume el cupo, antes de los awaits del SDK. Durante el desarrollo se corrigió una medición posterior en middleware que podía aparentar seis inicios por una diferencia de 1 ms en el borde de la ventana. La prueba final completó todas sus aserciones con código 0.
+- No hay migración nueva ni cambios de rutas, modelos, contratos o frontend. Las claves siguen siendo exclusivas del servidor y no se imprimen.
+
+### Generación autónoma y secuencial — contexto vigente
+
+Sustituye lo anterior sobre rondas y lecciones en `needs_review`. Rama `feat/generacion-autonoma`, desde `main` en `24a5bdc`.
+
+- **Antes del deploy:** aplicar `supabase/migrations/0004_autonomous_generation.sql` y después desplegar y reiniciar el backend. El backend anterior funciona con la migración aplicada; el nuevo no funciona sin ella. No se aplicó al proyecto remoto.
+- **Progreso persistente:** cada paso de una lección (buscar, redactar, revisar, publicar) se guarda en `unit_drafts`. Un 429, un fallo o un reinicio repiten solo el paso pendiente con las mismas fuentes y borrador, y no gastan correcciones. La tabla contiene las respuestas del quiz: es solo del servidor, como `question_answers`.
+- **Ante un rechazo** (`afterRejection` en `backend/src/workflows/lesson-state.ts`): dos correcciones, versión compacta con una corrección, fusión con la siguiente lección con una corrección y, por último, cierre. `NoEvidenceError` (la búsqueda funcionó, pero sin fuentes) sigue ese camino; un error técnico vuelve a la cola, que espera 30 s, 1, 2 y 4 min.
+- **Fusión:** la lección conserva su posición e ID, `units.objectives` guarda ambos objetivos y la absorbida se borra. El total baja y las posteriores se recorren en la misma transacción (`publish_lesson`).
+- **Cierre:** `close_course` guarda en `courses.error` el objetivo sin cubrir y deja las lecciones posteriores en `failed`. Un curso solo es `ready` si las aprobadas cubren `courses.plan_objectives`.
+- **Cursos anteriores:** al arrancar, `reopen_rejected_courses` retoma los que tienen lecciones en `needs_review`, solo los de esa máquina (prefijo de `workflow_run_id`). Esto consume cupo de AI Gateway en el primer arranque tras el deploy.
+- **Contrato:** cada elemento de `corrections` en `reviewSchema` lleva ahora `excerpt` (fragmento literal que falla, o `null`). Las rutas de la API no cambian. Las **prácticas** de refuerzo sí pueden seguir terminando en `needs_review`.
+- **Frontend:** en un curso cerrado, la lección que agotó sus intentos muestra «Sin cubrir» y las posteriores «No generada».
+- Pruebas: `backend/test/autonomous-generation.test.ts` interrumpe el proceso tras cada escritura y lo reinicia. Las funciones SQL se comprueban con `nix develop -f shell.nix --arg withDatabaseTests true -c bash supabase/test/autonomous-generation.sh`. No se probó todavía con los modelos reales.

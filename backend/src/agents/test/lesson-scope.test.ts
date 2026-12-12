@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { redactarLeccion } from "../designer";
+import { revisarLeccion } from "../reviewer";
+import { draftOutput, sources, supportedLesson } from "./fixtures";
+import { jsonModel, lessonInput } from "./helpers";
+
+const mergeWith = { title: "Modificar un valor con *p", objective: "Usar *p para modificar una variable." };
+const approval = { approved: true, needsMoreEvidence: false, missingEvidence: null, corrections: [] };
+
+/** Todo lo que recibió el modelo en su primera llamada. */
+async function sentBy(scope: { compact?: boolean; mergeWith?: typeof mergeWith }, agent: "designer" | "reviewer") {
+  const model = jsonModel(agent === "designer" ? draftOutput(supportedLesson) : approval);
+  if (agent === "designer") await redactarLeccion({ ...lessonInput, ...scope, sources }, { model });
+  else await revisarLeccion({ ...lessonInput, ...scope, lesson: supportedLesson, sources }, { model });
+  return JSON.stringify(model.doGenerateCalls[0]!.prompt);
+}
+
+test("una lección normal no recibe instrucciones de compactar ni fusionar", async () => {
+  for (const agent of ["designer", "reviewer"] as const) {
+    assert.doesNotMatch(await sentBy({}, agent), /VERSIÓN COMPACTA|LECCIÓN COMBINADA|mergeWith/);
+  }
+});
+
+test("compactar y fusionar llegan al Diseñador y al Revisor, con el segundo objetivo", async () => {
+  for (const agent of ["designer", "reviewer"] as const) {
+    const compact = await sentBy({ compact: true }, agent);
+    assert.match(compact, /VERSIÓN COMPACTA/);
+    assert.doesNotMatch(compact, /LECCIÓN COMBINADA/);
+    const merged = await sentBy({ compact: true, mergeWith }, agent);
+    assert.match(merged, /LECCIÓN COMBINADA/);
+    assert.ok(merged.includes(mergeWith.objective));
+    assert.ok(merged.includes(lessonInput.objective));
+  }
+});
+
+test("el fragmento que objetó el Revisor llega al Diseñador", async () => {
+  const model = jsonModel(draftOutput(supportedLesson));
+  await redactarLeccion({ ...lessonInput, sources, previousLesson: supportedLesson, review: {
+    approved: false, needsMoreEvidence: false, missingEvidence: null,
+    corrections: [{ target: "lesson", excerpt: "todo puntero ocupa 8 bytes", issue: "Sin respaldo", suggestion: "Quitarlo" }],
+  } }, { model });
+  assert.ok(JSON.stringify(model.doGenerateCalls[0]!.prompt).includes("todo puntero ocupa 8 bytes"));
+});
