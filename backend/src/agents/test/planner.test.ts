@@ -61,3 +61,13 @@ test("selecciona evidencia del primer objetivo dentro de la misma llamada de pla
   assert.deepEqual(result.firstLessonEvidence, selection);
   assert.equal(model.doGenerateCalls.length, 1);
 });
+
+test("el planificador recibe la regla de habilidad demostrable y deja cantidades y formato para la actividad", async () => {
+  const model = jsonModel(planWith(1));
+  await planearCurso(input, { model });
+  const request = JSON.stringify(model.doGenerateCalls[0]!.prompt);
+  assert.match(request, /habilidad demostrable/);
+  assert.match(request, /cantidades de/);
+  assert.match(request, /formato de entrega van en la actividad/);
+  assert.match(request, /No declares cubierto un objetivo que perdió una parte esencial/);
+});

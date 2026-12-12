@@ -31,7 +31,12 @@ export const initialState: LessonState = {
 /** Un progreso ilegible (p. ej. de otra versión) se descarta: la lección empieza de nuevo. */
 export function parseState(saved: unknown): LessonState {
   const state = lessonStateSchema.safeParse(saved);
-  return state.success ? state.data : initialState;
+  if (!state.success) return initialState;
+  // Checkpoints anteriores podían dejar la corrección en write después de buscar evidencia.
+  // Conservamos el paso y el presupuesto; solo activamos las instrucciones de rescate compacto.
+  return state.data.phase === "write" && state.data.round > 0
+    ? { ...state.data, phase: "compact" }
+    : state.data;
 }
 
 /**
@@ -46,7 +51,7 @@ export function afterRejection(
   const rejected = { ...state, lesson, review, corrections: state.corrections + 1 };
   // Solo una corrección del borrador inicial. Compactar es esa corrección, no otra fase de intentos.
   if (state.phase === "write" && state.round === 0 && state.research && lesson) {
-    return { ...rejected, phase: review.needsMoreEvidence ? "write" : "compact",
+    return { ...rejected, phase: "compact",
       round: 1, next: review.needsMoreEvidence ? "research" : "draft" };
   }
   if (state.phase !== "merge" && nextUnitId) {
@@ -60,4 +65,17 @@ export function afterRejection(
 /** Rechazo que pone la app, no el Revisor. */
 export function appRejection(corrections: Review["corrections"], missingEvidence: string | null): Review {
   return { approved: false, needsMoreEvidence: missingEvidence !== null, missingEvidence, corrections };
+}
+
+/** Motivo editorial concreto, tomado de la revisión guardada, sin atribuir todo a las fuentes. */
+export function rejectionReason(review: Review | null): string {
+  if (!review) return "Rechazo editorial: no se pudo completar una revisión aprobada.";
+  const issues = review.corrections.map(({ issue }) => issue.trim()).filter(Boolean).join(" ");
+  const invalidCitations = review.corrections.length > 0
+    && review.corrections.every(({ target }) => target === "citations");
+  const label = invalidCitations ? "Citas inválidas"
+    : review.needsMoreEvidence ? "Falta evidencia indispensable" : "Rechazo editorial";
+  const detail = review.needsMoreEvidence && !invalidCitations
+    ? review.missingEvidence?.trim() || issues : issues;
+  return `${label}: ${detail || "la revisión no aprobó el contenido"}`;
 }
