@@ -56,27 +56,32 @@ export function TopicForm() {
         <h1 className="heading max-w-[16ch] text-[clamp(2.3rem,1.4rem+3.6vw,4.1rem)] leading-[1.02]">
           <label htmlFor={inputId}>¿Qué quieres aprender hoy?</label>
         </h1>
-        <p id={hintId} className="renglones mt-4 max-w-[54ch] font-serif text-[1.15rem] leading-[2.25rem] text-ink-muted">
-          Escribe una materia o un tema y elige tu nivel. Investigamos las fuentes y preparamos un índice con las lecciones que necesitas.
-        </p>
-
-        <div className="mt-6">
-          <label htmlFor={`${id}-level`} className="mb-2 block text-sm font-bold">Nivel</label>
-          <select
-            id={`${id}-level`}
-            name="level"
-            value={level}
-            disabled={pending}
-            onChange={(event) => setLevel(event.target.value as CourseLevel)}
-            className="min-h-12 w-full rounded-md border-2 border-ink bg-surface px-3 text-ink focus-visible:border-sello focus-visible:outline-none sm:max-w-xs"
-          >
-            {(Object.entries(LEVEL_LABEL) as [CourseLevel, string][]).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
+        {/* El nivel va al lado del texto; en pantallas angostas, debajo */}
+        <div className="mt-4 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+          <p id={hintId} className="renglones max-w-[54ch] lg:flex-1 font-serif text-[1.15rem] leading-[2.25rem] text-ink-muted">
+            Escribe una materia o un tema y elige tu nivel. Investigamos las fuentes y preparamos un índice con las lecciones que necesitas.
+          </p>
+          <fieldset disabled={pending} className="min-w-0 sm:max-w-[24rem] lg:w-[23rem] lg:shrink-0">
+            <legend className="mb-2 text-sm font-bold">¿Cuánto sabes del tema?</legend>
+            <div className="grid rounded-md border min-[360px]:grid-cols-[repeat(3,auto)] border-line-strong bg-surface p-1">
+              {(Object.entries(LEVEL_LABEL) as [CourseLevel, string][]).map(([value, label]) => (
+                <label key={value} className="nivel">
+                  <input
+                    type="radio"
+                    name="level"
+                    value={value}
+                    checked={level === value}
+                    onChange={() => setLevel(value)}
+                    className="absolute inset-0 cursor-[inherit] appearance-none opacity-0"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-start">
           <div className="flex-1">
             <input
               ref={inputRef}

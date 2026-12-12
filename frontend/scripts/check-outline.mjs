@@ -67,9 +67,9 @@ try {
     // El tamaño de la ventana de Firefox tiene un mínimo nativo; BiDi fija el viewport CSS real.
     await bidi("browsingContext.setViewport", { context, viewport: { width, height: 1000 } });
     await command("/url", { url: base });
-    await until('return !!document.querySelector("select[name=level]")');
-    assert.equal(await js('return document.querySelector("select[name=level]").value'), "beginner");
-    assert.deepEqual(await js('return Array.from(document.querySelector("select[name=level]").options).map(o => o.text)'),
+    await until('return !!document.querySelector("input[name=level]")');
+    assert.equal(await js('return document.querySelector("input[name=level]:checked").value'), "beginner");
+    assert.deepEqual(await js('return Array.from(document.querySelectorAll("input[name=level]")).map(i => i.labels[0].textContent)'),
       ["Principiante", "Intermedio", "Avanzado"]);
     assert.equal(await js("return document.documentElement.scrollWidth > innerWidth + 1"), false);
     assert.equal(await js("return innerWidth"), width);
@@ -84,7 +84,7 @@ try {
     await until('return !!document.querySelector("input[name=topic]")');
     await js('window.__outlineErrors=[]; window.addEventListener("error", e => window.__outlineErrors.push(e.message));');
     await command(`/element/${await element('input[name="topic"]')}/value`, { text: topic });
-    await js('const s=document.querySelector("select[name=level]"); s.value=arguments[0]; s.dispatchEvent(new Event("change",{bubbles:true}));', level);
+    await js('document.querySelector(`input[name=level][value=${arguments[0]}]`).click();', level);
     await click('button[type="submit"]');
     await until('return location.pathname.startsWith("/courses/")');
     await until('return document.querySelector("header.cajon") !== null');
