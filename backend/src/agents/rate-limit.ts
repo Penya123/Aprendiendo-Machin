@@ -8,7 +8,6 @@ const MAX_TRANSIENT_RETRIES = 1;
 const BACKOFF_MS = 2_000;
 
 interface WaitingAttempt {
-  notBefore: number;
   start: () => void;
 }
 
@@ -53,12 +52,27 @@ function retryAfterMs(value: string | undefined): number | undefined {
   return Number.isFinite(deadline) ? Math.max(0, deadline - Date.now()) : undefined;
 }
 
+/** Un fallo transitorio de una llamada no debe detener otras llamadas listas. */
+function backoff(delayMs: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, delayMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export class ModelRequestLimiter {
   private readonly models = new Map<string, ModelQueue>();
 
   /** Cada reintento entra al final de la misma FIFO y consume un nuevo cupo al empezar. */
   async run<T>(modelId: string, attempt: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    let notBefore = 0;
     for (let retry = 0; ; retry += 1) {
       signal?.throwIfAborted();
       try {
@@ -73,14 +87,14 @@ export class ModelRequestLimiter {
             }
             throw error;
           }
-        }, notBefore, signal);
+        }, signal);
       } catch (error) {
         signal?.throwIfAborted();
         const { rateLimited, retryable } = failureDetails(error);
         const maxRetries = rateLimited ? MAX_RATE_LIMIT_RETRIES : MAX_TRANSIENT_RETRIES;
         if ((!rateLimited && !retryable) || retry >= maxRetries) throw error;
-        // El 429 ya pausó todo el modelo. Otros fallos transitorios solo esperan su backoff.
-        notBefore = rateLimited ? 0 : Date.now() + BACKOFF_MS * 2 ** retry;
+        // Reencolar cuando esté listo: el backoff de un 503 no bloquea la FIFO.
+        if (!rateLimited) await backoff(BACKOFF_MS * 2 ** retry, signal);
       }
     }
   }
@@ -100,7 +114,7 @@ export class ModelRequestLimiter {
     this.drain(state);
   }
 
-  private enqueue<T>(modelId: string, attempt: () => Promise<T>, notBefore: number, signal?: AbortSignal): Promise<T> {
+  private enqueue<T>(modelId: string, attempt: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(signal.reason);
       const state = this.state(modelId);
@@ -113,7 +127,7 @@ export class ModelRequestLimiter {
         this.drain(state);
       };
       // El timer puede pertenecer a otro curso; preservar su contexto de logs/telemetría.
-      const entry: WaitingAttempt = { notBefore, start: AsyncResource.bind(() => {
+      const entry: WaitingAttempt = { start: AsyncResource.bind(() => {
         signal?.removeEventListener("abort", onAbort);
         // Invocar ahora: el registro coincide con el inicio real, sin esperar otros resultados.
         try { void attempt().then(resolve, reject); } catch (error) { reject(error); }
@@ -132,14 +146,14 @@ export class ModelRequestLimiter {
     const now = Date.now();
     state.starts = state.starts.filter(start => start > now - WINDOW_MS);
     while (state.waiting.length > 0 && state.starts.length < REQUESTS_PER_WINDOW
-      && now >= state.blockedUntil && now >= state.waiting[0]!.notBefore) {
+      && now >= state.blockedUntil) {
       const next = state.waiting.shift()!;
       state.starts.push(Date.now());
       next.start();
     }
     if (state.waiting.length === 0) return;
     const nextSlot = state.starts.length >= REQUESTS_PER_WINDOW ? state.starts[0]! + WINDOW_MS : now;
-    const readyAt = Math.max(nextSlot, state.blockedUntil, state.waiting[0]!.notBefore);
+    const readyAt = Math.max(nextSlot, state.blockedUntil);
     // Node limita los timers a un entero de 32 bits; no adelantar Retry-After muy largos.
     state.timer = setTimeout(() => this.drain(state), Math.min(2_147_483_647, Math.max(0, readyAt - now)));
   }

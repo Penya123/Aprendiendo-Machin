@@ -185,3 +185,20 @@ test("conserva el contexto de cada curso cuando un timer libera cupos", async t 
   await Promise.all(calls);
   assert.deepEqual(seen, ["curso A", "curso B"]);
 });
+
+test("un 503 espera su backoff fuera de la FIFO y deja iniciar otra llamada lista", async t => {
+  clock(t);
+  const limiter = new ModelRequestLimiter();
+  const starts: [string, number][] = [];
+  let tries = 0;
+  const retried = limiter.run("modelo", async () => {
+    starts.push(["A", Date.now()]);
+    if (++tries === 1) throw Object.assign(new Error("503"), { statusCode: 503, isRetryable: true });
+  });
+  await flush();
+  await limiter.run("modelo", async () => { starts.push(["B", Date.now()]); });
+  assert.deepEqual(starts, [["A", 0], ["B", 0]]);
+  await advance(t, 2_000);
+  await retried;
+  assert.deepEqual(starts.at(-1), ["A", 2_000]);
+});
