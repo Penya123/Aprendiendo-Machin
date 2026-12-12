@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Aprendiendo Machin</title>
+    <link rel="stylesheet" href="app.css">
+    <script src="/__deska/sdk.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <span class="brand">Aprendiendo Machin</span>
+        <label class="import">
+          <span id="file-label">Importar curso</span>
+          <input type="file" accept=".json,application/json" id="file" disabled>
+        </label>
+      </div>
+      <h1 id="title">Tu curso en Deska</h1>
+      <p id="meta"></p>
+    </header>
+    <p id="notice" role="status"></p>
+    <p id="error" role="alert"></p>
+    <main>
+      <section class="card empty" id="empty">
+        <div class="sample" aria-hidden="true"><span>PC.1</span><span>PC.2</span><span>PC.3</span></div>
+        <h2>Estudia sin conexión</h2>
+        <p>En el índice de Aprendiendo Machin, pulsa <strong>Exportar a Deska</strong>. Aquí, elige <strong>Importar curso</strong> y selecciona el archivo JSON.</p>
+        <button type="button" id="demo" disabled>Probar con «Punteros en C»</button>
+        <p>El curso se guarda en este equipo. Los agentes con acceso al panel pueden consultar sus lecciones.</p>
+      </section>
+      <div id="reader" hidden>
+        <nav aria-labelledby="index">
+          <h2 id="index" tabindex="-1">Índice</h2>
+          <ol id="lessons"></ol>
+        </nav>
+        <article class="card" id="lesson" tabindex="-1" aria-labelledby="lesson-title"></article>
+      </div>
+    </main>
+    <p id="mcp-off" hidden>Las acciones MCP están desactivadas. Puedes seguir estudiando en el panel.</p>
+  </body>
+</html>

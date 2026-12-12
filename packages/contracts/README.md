@@ -32,6 +32,8 @@ El paquete se publica como TypeScript sin compilar, así que cada aplicación ne
 
 ## Reglas del contrato
 
+El archivo de intercambio `DeskaCourse` (formato `aprendiendo-machin`, versión 1) se define en [src/deska.ts](src/deska.ts). Se genera en el navegador a partir de las unidades `ready` y se valida al exportar e importar con [course.js](../../deska-panel/course.js). `position` conserva el número original y `ref` vincula cada cita con una fuente de la misma lección. No contiene datos de sesión, quiz, intentos ni refuerzos. Si cambia el formato, actualiza el tipo, la exportación, el validador y el ejemplo del panel junto con [sus pruebas](../../frontend/test/deska.test.ts).
+
 - Los campos de contenido son `null` y las listas están vacías hasta que se generan. Mirar siempre `status`.
 - `[S1]` en `lessonMarkdown` corresponde a la fuente cuyo `ref` es `S1`.
 - Se puede contestar todo el quiz o solo algunas preguntas; `score.total` cuenta las contestadas.

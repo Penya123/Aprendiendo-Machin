@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "id": "aprendiendo-machin",
+  "name": "Aprendiendo Machin",
+  "version": "1.0.0",
+  "description": "Estudia cursos sin conexión. Importa un JSON o prueba Punteros en C. Tus agentes pueden consultar y abrir lecciones.",
+  "author": "Aprendiendo Machin",
+  "icon": "icon.svg",
+  "color": "#1f2a44",
+  "category": "productivity",
+  "permissions": ["agent"],
+  "sdk": 8,
+  "contributes": {
+    "panel": { "entry": "index.html", "size": { "width": 920, "height": 720 } }
+  },
+  "agent": {
+    "summary": "Consulta el curso importado de Aprendiendo Machin y selecciona una lección en el lector local.",
+    "actions": [
+      {
+        "name": "listar_lecciones",
+        "description": "Devuelve el título del curso y el índice de lecciones disponibles con su número original.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "titulo": { "type": "string", "maxLength": 512 },
+            "demo": { "type": "boolean" },
+            "lecciones": {
+              "type": "array", "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "numero": { "type": "integer", "minimum": 1, "maximum": 20 },
+                  "titulo": { "type": "string", "maxLength": 512 }
+                },
+                "required": ["numero", "titulo"]
+              }
+            },
+            "error": { "type": "string", "maxLength": 120 }
+          }
+        }
+      },
+      {
+        "name": "leer_leccion",
+        "description": "Lee por número una lección, su objetivo, contenido y ejemplo en bloques Markdown consecutivos, ejercicio, fuentes y citas. No cambia la selección.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": { "numero": { "type": "integer", "minimum": 1, "maximum": 20 } },
+          "required": ["numero"]
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "numero": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "titulo": { "type": "string", "maxLength": 512 },
+            "demo": { "type": "boolean" },
+            "objetivo": { "type": "string", "maxLength": 4000 },
+            "contenido": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 4000 } },
+            "ejemplo": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 4000 } },
+            "ejercicio": {
+              "type": "object",
+              "properties": {
+                "enunciado": { "type": "string", "maxLength": 4000 },
+                "pistas": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 4000 } },
+                "solucion": { "type": "string", "maxLength": 4000 }
+              },
+              "required": ["enunciado", "pistas", "solucion"]
+            },
+            "fuentes": {
+              "type": "array", "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": { "type": "string", "maxLength": 4 },
+                  "titulo": { "type": "string", "maxLength": 4000 },
+                  "url": { "type": "string", "maxLength": 4000 }
+                },
+                "required": ["ref", "titulo", "url"]
+              }
+            },
+            "citas": {
+              "type": "array", "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": { "type": "string", "maxLength": 4 },
+                  "afirmacion": { "type": "string", "maxLength": 4000 },
+                  "fragmento": { "type": "string", "maxLength": 4000 }
+                },
+                "required": ["ref", "afirmacion"]
+              }
+            },
+            "error": { "type": "string", "maxLength": 120 }
+          }
+        }
+      },
+      {
+        "name": "abrir_leccion",
+        "description": "Selecciona una lección por su número original en el panel y guarda la selección. Solo confirma si se abrió.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": { "numero": { "type": "integer", "minimum": 1, "maximum": 20 } },
+          "required": ["numero"]
+        }
+      }
+    ]
+  }
+}

@@ -10,6 +10,7 @@ import { COURSE_STATUS_LABEL, LEVEL_LABEL, isInProgress } from "@/lib/status";
 import { usePolledResource } from "@/lib/use-polled-resource";
 import { CourseIndex, canOpenUnit } from "./CourseIndex";
 import { ErrorState } from "./ErrorState";
+import { ExportToDeska } from "./ExportToDeska";
 import { ReconnectNotice } from "./ReconnectNotice";
 import { GenerationProgress } from "./GenerationProgress";
 import { AlertIcon, ChevronLeftIcon } from "./Icons";
@@ -31,7 +32,8 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
   if (error && !course) return <ErrorState error={error} onRetry={refresh} />;
   if (!course) return <CourseSkeleton />;
 
-  const firstOpen = course.units.find(canOpenUnit);
+  const ready = course.units.filter(canOpenUnit);
+  const firstOpen = ready[0];
   const generating = stillGenerating(course);
 
   return (
@@ -73,13 +75,16 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
           )}
         </p>
         {firstOpen && (
-          <Link
-            href={`/courses/${course.id}/units/${firstOpen.id}`}
-            transitionTypes={["nav-forward"]}
-            className="btn btn-sello mt-7"
-          >
-            Empezar la lección {firstOpen.position}
-          </Link>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link
+              href={`/courses/${course.id}/units/${firstOpen.id}`}
+              transitionTypes={["nav-forward"]}
+              className="btn btn-sello"
+            >
+              Empezar la lección {firstOpen.position}
+            </Link>
+            <ExportToDeska courseId={course.id} ready={ready.length} total={course.lessonCount} />
+          </div>
         )}
         </div>
 
