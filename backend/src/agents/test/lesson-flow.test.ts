@@ -50,7 +50,7 @@ test("un segundo fallo de citas queda en needs_review y no se presenta como revi
 test("vuelve a investigar si el Revisor pide evidencia y redacta con las fuentes nuevas", async () => {
   const rejection: Review = { approved: false, needsMoreEvidence: true,
     missingEvidence: "Condiciones de validez de la desreferencia.",
-    corrections: [{ target: "lesson", issue: "Faltan condiciones de validez.", suggestion: "Buscar respaldo." }] };
+    corrections: [{ target: "lesson", excerpt: null, issue: "Faltan condiciones de validez.", suggestion: "Buscar respaldo." }] };
   const model = modelSequence(researchModel(), jsonModel(draftOutput(supportedLesson)), jsonModel(rejection),
     researchModel("search-2"), jsonModel(draftOutput(supportedLesson)), jsonModel(approval));
   const result = await runLessonExample(lessonInput, { model });

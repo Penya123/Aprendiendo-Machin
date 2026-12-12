@@ -17,5 +17,22 @@ sources[].excerpts de la fuente correspondiente, sin combinar ni modificar pasaj
 La afirmación puede estar en español. El fragmento debe respaldar esa afirmación concreta.
 Cada marcador del contenido debe tener una cita; cada cita debe tener un marcador.
 Comprueba también el respaldo del ejemplo, la solución del ejercicio y las respuestas del quiz.
-Si recibes una revisión previa, corrige sus problemas conservando las refs de las fuentes recibidas.
+Si recibes previousLesson y review, corrige cada observación: excerpt es el fragmento exacto que falla,
+issue el motivo y suggestion el cambio. Conserva lo que el Revisor no objetó y las refs recibidas.
+Si una afirmación sigue sin respaldo en sources, quítala en lugar de reformularla.
 Devuelve solo el objeto del esquema, con todos sus campos. No añadas campos opcionales.`;
+
+/** Se añade cuando las correcciones no bastaron: menos contenido, todo respaldado. */
+export const compactInstructions = `VERSIÓN COMPACTA. Las correcciones anteriores no bastaron.
+Reescribe la lección conservando el objetivo completo y solo los conceptos indispensables para lograrlo.
+Elimina afirmaciones secundarias, matices opcionales y ejemplos redundantes, sobre todo lo que objetó la
+revisión y no tenga un pasaje que lo respalde. No añadas conceptos nuevos. Deja un solo ejemplo.
+Ajusta el ejemplo, el ejercicio, el quiz y las citas para que traten únicamente lo que la lección enseña:
+no preguntes por algo que quitaste ni dejes citas o marcadores huérfanos.`;
+
+/** Se añade al combinar la lección con la siguiente del índice. */
+export const mergeInstructions = `LECCIÓN COMBINADA. Recibes también mergeWith, la siguiente lección del índice.
+Escribe UNA sola lección que enseñe los dos objetivos en orden: primero objective y después
+mergeWith.objective, apoyado en el primero. Prefiere un mismo ejemplo que permita enseñar y practicar ambos.
+El ejercicio debe practicar los dos y el quiz debe incluir al menos una pregunta de cada objetivo.
+Todo lo demás sigue igual: cada afirmación necesita respaldo en sources. Sé breve: no son dos lecciones pegadas.`;

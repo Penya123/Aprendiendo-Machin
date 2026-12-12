@@ -85,7 +85,7 @@ const rejected = (extra: Partial<Review> = {}): Review => ({
   approved: false,
   needsMoreEvidence: false,
   missingEvidence: null,
-  corrections: [{ target: "lesson", issue: "Falta precisión", suggestion: "Precisar" }],
+  corrections: [{ target: "lesson", excerpt: null, issue: "Falta precisión", suggestion: "Precisar" }],
   ...extra,
 });
 
@@ -183,7 +183,7 @@ test("las citas inválidas se corrigen dos veces y, si persisten, queda en needs
       calls += 1;
       if (calls > 1) assert.match(JSON.stringify(input.review), /S9/);
       throw new LessonEvidenceError(
-        [{ target: "citations", issue: "El marcador [S9] no tiene fuente", suggestion: "Quitarlo" }],
+        [{ target: "citations", excerpt: null, issue: "El marcador [S9] no tiene fuente", suggestion: "Quitarlo" }],
         draft,
       );
     },

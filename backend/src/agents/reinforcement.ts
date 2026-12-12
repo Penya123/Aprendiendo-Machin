@@ -55,7 +55,7 @@ export async function revisarRefuerzo(
   const unknownRefs = new Set([...content.matchAll(/\[(S[\w-]*)\]/g)]
     .map((match) => match[1]!).filter((ref) => !refs.has(ref)));
   const problems: Review["corrections"] = [...unknownRefs].map((ref) => ({
-    target: "citations", issue: `El marcador [${ref}] no pertenece a las fuentes de la lección.`,
+    target: "citations", excerpt: null, issue: `El marcador [${ref}] no pertenece a las fuentes de la lección.`,
     suggestion: "Usar solo fuentes recibidas y comprobar que sus fragmentos respalden la afirmación.",
   }));
   const { output } = await generateText({

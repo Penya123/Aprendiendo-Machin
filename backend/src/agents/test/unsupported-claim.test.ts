@@ -14,7 +14,7 @@ test("el caso sin respaldo pasa la procedencia literal y llega al Revisor comple
   const rejection: Review = {
     approved: false, needsMoreEvidence: true,
     missingEvidence: "Una garantía de la norma C sobre el tamaño de los punteros en todas las implementaciones.",
-    corrections: [{ target: "citations", issue: `Sin respaldo: ${unsupportedClaim}`,
+    corrections: [{ target: "citations", excerpt: null, issue: `Sin respaldo: ${unsupportedClaim}`,
       suggestion: "Eliminar la afirmación de 128 bytes; el fragmento solo explica los operadores." }],
   };
   const model = jsonModel(rejection);
@@ -32,6 +32,6 @@ test("la comprobación reproducible falla si el modelo aprueba o rechaza por otr
   }));
   assert.throws(() => assertUnsupportedClaimDetected({
     approved: false, needsMoreEvidence: false, missingEvidence: null,
-    corrections: [{ target: "exercise", issue: "Faltan pistas", suggestion: "Agregar pistas" }],
+    corrections: [{ target: "exercise", excerpt: null, issue: "Faltan pistas", suggestion: "Agregar pistas" }],
   }));
 });
