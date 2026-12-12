@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { IntroCajon } from "@/components/IntroCajon";
 import { RecentCourses } from "@/components/RecentCourses";
 import { TopicForm } from "@/components/TopicForm";
 
@@ -37,6 +38,9 @@ export default function HomePage() {
         aria-label="Nuevo curso"
         className="relative isolate scroll-mt-24 lg:flex lg:min-h-[calc(100svh-9rem)] lg:flex-col lg:justify-center"
       >
+        {/* Al abrir la página, un cajón de la pared se abre y de él sale la ficha nueva */}
+        <IntroCajon labels={WALL} />
+
         <div aria-hidden="true" className="pared px px-pared">
           {WALL.map((label, i) => (
             <span key={label} className="pared-cajon" style={{ "--i": i } as CSSProperties}>

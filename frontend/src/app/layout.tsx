@@ -3,6 +3,7 @@ import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next, Courier_Prime, 
 import { SiteHeader } from "@/components/SiteHeader";
 import { colorSchemeInitScript } from "@/lib/color-scheme";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/config";
+import { introInitScript } from "@/lib/intro";
 import "./globals.css";
 
 // next/font aloja las fuentes y genera fallbacks con métricas ajustadas (sin saltos de diseño).
@@ -42,7 +43,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: el script de <head> puede añadir data-color-scheme antes de hidratar.
+    // suppressHydrationWarning: el script de <head> puede añadir data-color-scheme o data-intro antes de hidratar.
     <html
       lang="es"
       className={`${atkinson.variable} ${atkinsonMono.variable} ${literata.variable} ${courier.variable}`}
@@ -51,6 +52,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* Aplica el modo oscuro guardado antes del primer pintado (sin destello). */}
         <script dangerouslySetInnerHTML={{ __html: colorSchemeInitScript }} />
+        {/* Marca la entrada de la portada antes del primer pintado, para que no se vea la página debajo. */}
+        <script dangerouslySetInnerHTML={{ __html: introInitScript }} />
       </head>
       <body className="flex min-h-dvh flex-col overflow-x-clip font-sans antialiased">
         <a

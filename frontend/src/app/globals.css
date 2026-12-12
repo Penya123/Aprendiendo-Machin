@@ -1298,3 +1298,356 @@ html {
     animation-delay: 0s !important;
   }
 }
+
+/* =========================================================================
+ * Entrada de la portada: se abre un cajón, se pasan las fichas y sale la nueva.
+ * Solo existe con <html data-intro> (lib/intro.ts), que nunca se pone con movimiento reducido.
+ * Dos escenas 3D con la misma cámara: `.intro-detras` (pared, cajón y fichas) queda por debajo de
+ * la ficha real y `.intro-delante` (el frente del cajón) por encima, así la ficha sale de dentro.
+ * Los tiempos cuelgan de --intro-t: cambiarlo acelera o frena todo a la vez.
+ * ========================================================================= */
+.intro,
+.intro-saltar {
+  display: none;
+}
+
+[data-intro="abre"],
+[data-intro="saltada"] {
+  --intro-t: 4.2s;
+  /* Cajón: ancho, alto del frente y fondo. En pantallas enormes crece para que la pared las cubra. */
+  --cajon-w: max(min(44rem, 80vw), 34vw);
+  --cajon-h: max(calc(var(--cajon-w) * 0.34), 8.5rem);
+  --cajon-d: max(calc(var(--cajon-w) * 0.8), calc(var(--cajon-h) * 2.7));
+  --intro-curva: cubic-bezier(0.65, 0, 0.2, 1);
+  /* De dónde sale la ficha nueva y a qué tamaño, para que quepa en el cajón */
+  --ficha-desde: 37vh;
+  --ficha-escala: 0.5;
+  --camara-y: 0vh;
+  --intro-papel: light-dark(#f7f8fa, #26324a);
+  --intro-dorso: light-dark(#e1e4eb, #1f2a40);
+
+  @media (width >= 40rem) {
+    --ficha-desde: 36vh;
+    --camara-y: -8vh;
+    --ficha-escala: 0.58;
+  }
+
+  /* La portada pasa por encima de la cabecera mientras dura; sin relleno, vuelve sola a su capa. */
+  & #nuevo-curso {
+    animation: intro-capa var(--intro-t) step-end;
+  }
+
+  & .intro {
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow: clip;
+    perspective: 1500px;
+    perspective-origin: 50% 40%;
+    pointer-events: none;
+    animation: intro-fuera var(--intro-t) linear both;
+  }
+  & .intro-detras {
+    z-index: 5;
+    pointer-events: auto;
+    background: color-mix(in oklab, var(--line-strong) 45%, var(--paper));
+  }
+  & .intro-delante {
+    z-index: 20;
+  }
+  & .intro-saltar {
+    display: inline-flex;
+    position: fixed;
+    z-index: 30;
+    inset-block-end: max(1.25rem, env(safe-area-inset-bottom));
+    inset-inline-end: 1.25rem;
+    min-block-size: 2.75rem;
+    animation: intro-fuera var(--intro-t) linear both;
+  }
+
+  /* La ficha nueva de verdad: espera dentro del cajón, asoma, y crece hasta su sitio */
+  & .sube {
+    animation: intro-ficha-nueva var(--intro-t) both;
+  }
+  & .sella {
+    animation-delay: calc(var(--intro-t) * 0.97);
+  }
+}
+
+/* Saltada: el cajón se desvanece y la ficha entra como en cualquier otra visita */
+[data-intro="saltada"] {
+  & #nuevo-curso {
+    animation: intro-capa 0.3s step-end;
+  }
+  & :is(.intro, .intro-saltar) {
+    animation: intro-desvanece 0.3s ease-out both;
+    pointer-events: none;
+  }
+  & .intro *,
+  & .intro-camara {
+    animation-play-state: paused;
+  }
+  & .sube {
+    animation: ficha-sube 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  & .sella {
+    animation-delay: 0.35s;
+  }
+}
+/* Al terminar, la ficha ya está en su sitio: que no repita su entrada normal */
+[data-intro="hecha"] :is(.sube, .sella) {
+  animation: none;
+}
+
+.intro-camara,
+.intro-cajon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform-style: preserve-3d;
+}
+.intro-camara {
+  animation: intro-camara var(--intro-t) both;
+}
+.intro-cajon {
+  inset: 0;
+  animation: intro-abre var(--intro-t) both;
+}
+
+/* Todo se coloca desde el centro del frente del cajón */
+.intro-pared,
+.intro-cajon > * {
+  position: absolute;
+  translate: -50% -50%;
+}
+.intro-pared {
+  display: grid;
+  grid-template-columns: repeat(5, var(--cajon-w));
+  grid-auto-rows: var(--cajon-h);
+  gap: calc(var(--cajon-w) * 0.035);
+}
+.intro-frente {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--cajon-h) * 0.12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    color-mix(in oklab, var(--surface) 70%, var(--paper)),
+    color-mix(in oklab, var(--line) 55%, var(--paper))
+  );
+}
+.intro-frente-abre {
+  inline-size: var(--cajon-w);
+  block-size: var(--cajon-h);
+  box-shadow: inset 0 3px 0 color-mix(in oklab, var(--surface) 85%, var(--paper));
+}
+.intro-etiqueta {
+  border: 2px solid var(--line-strong);
+  border-radius: 3px;
+  padding: 0.15em 0.9em;
+  font-size: calc(var(--cajon-h) * 0.12);
+  color: var(--ink);
+  background: var(--surface);
+}
+.intro-tirador {
+  inline-size: calc(var(--cajon-w) * 0.2);
+  block-size: calc(var(--cajon-h) * 0.13);
+  border: max(3px, calc(var(--cajon-h) * 0.03)) solid var(--line-strong);
+  border-block-start: 0;
+  border-radius: 0 0 999px 999px;
+}
+.intro-hueco {
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--cajon) 70%, black);
+}
+
+/* Interior del cajón, en azul tinta */
+.intro-fondo {
+  /* Un poco más ancho que los lados, para que no se vea la costura */
+  inline-size: calc(var(--cajon-w) + 3px);
+  block-size: var(--cajon-d);
+  background: color-mix(in oklab, var(--cajon) 75%, black);
+  transform: translate3d(0, calc(var(--cajon-h) / 2), calc(var(--cajon-d) / -2)) rotateX(90deg);
+}
+.intro-lado {
+  inline-size: var(--cajon-d);
+  block-size: calc(var(--cajon-h) * 0.86);
+  background: var(--cajon);
+  border-block-start: 3px solid var(--cajon-2);
+}
+.intro-lado-izq {
+  transform: translate3d(calc(var(--cajon-w) / -2), calc(var(--cajon-h) * 0.07), calc(var(--cajon-d) / -2))
+    rotateY(90deg);
+}
+.intro-lado-der {
+  transform: translate3d(calc(var(--cajon-w) / 2), calc(var(--cajon-h) * 0.07), calc(var(--cajon-d) / -2))
+    rotateY(90deg);
+}
+
+/* Fichas en fila. Se pasan con un ritmo que arranca vivo y frena al acercarse a la nueva. */
+.intro-ficha {
+  --z: calc(var(--cajon-d) * (-0.26 - 0.07 * var(--i)));
+  inline-size: calc(var(--cajon-w) * 0.92);
+  block-size: calc(var(--cajon-h) * 0.76);
+  margin-block-start: calc(var(--cajon-h) * 0.11);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  transform: translateZ(var(--z)) rotateX(6deg);
+  --retraso: calc(var(--intro-t) * (0.27 + 0.026 * var(--i) + 0.0014 * var(--i) * var(--i)));
+  animation: intro-pasa calc(var(--intro-t) * 0.13) cubic-bezier(0.45, 0, 0.25, 1) var(--retraso) both;
+}
+/* Reverso liso: al pasarla se ve la espalda de la ficha, no el texto al revés */
+.intro-ficha::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--intro-dorso);
+  transform: translateZ(-1px);
+}
+.intro-pestana > span,
+.intro-cartulina {
+  display: block;
+  backface-visibility: hidden;
+}
+/* Firefox no oculta el reverso de este texto: se borra mientras la ficha cae */
+.intro-pestana > span {
+  animation: intro-borra calc(var(--intro-t) * 0.07) linear var(--retraso) both;
+}
+.intro-pestana {
+  transform-style: preserve-3d;
+  position: absolute;
+  inset-block-end: calc(100% - 2px);
+  inset-inline-start: calc(5% + 31% * mod(var(--i), 3));
+  inline-size: 27%;
+  padding-block: 0.25em;
+  border: 1px solid var(--line-strong);
+  border-block-end: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  text-align: center;
+  font-size: calc(var(--cajon-h) * 0.1);
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--intro-dorso);
+}
+.intro-cartulina {
+  block-size: 100%;
+  padding: calc(var(--cajon-h) * 0.07) 5%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(var(--sello), var(--sello)) 0 calc(var(--cajon-h) * 0.3) / 100% 2px no-repeat,
+    repeating-linear-gradient(
+        transparent 0 calc(var(--cajon-h) * 0.13 - 1px),
+        var(--renglon) calc(var(--cajon-h) * 0.13 - 1px) calc(var(--cajon-h) * 0.13)
+      )
+      0 calc(var(--cajon-h) * 0.3),
+    var(--intro-papel);
+}
+.intro-titulo {
+  font-size: calc(var(--cajon-h) * 0.15);
+  color: var(--ink);
+}
+
+@keyframes intro-capa {
+  from,
+  to {
+    z-index: 50;
+  }
+}
+@keyframes intro-camara {
+  0%,
+  6% {
+    transform: translate3d(0, 0, -700px) rotateX(0deg);
+    animation-timing-function: var(--intro-curva);
+  }
+  30% {
+    transform: translate3d(0, calc(2vh + var(--camara-y)), -420px) rotateX(-38deg);
+    animation-timing-function: linear;
+  }
+  70% {
+    transform: translate3d(0, calc(4vh + var(--camara-y)), -340px) rotateX(-42deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  100% {
+    transform: translate3d(0, 95vh, -200px) rotateX(-42deg);
+  }
+}
+@keyframes intro-abre {
+  0%,
+  8% {
+    transform: translateZ(0);
+    animation-timing-function: var(--intro-curva);
+  }
+  30%,
+  100% {
+    transform: translateZ(calc(var(--cajon-d) * 1.01));
+  }
+}
+@keyframes intro-pasa {
+  to {
+    transform: translateZ(var(--z)) rotateX(-62deg);
+  }
+}
+@keyframes intro-borra {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* El recorte sube con ella: solo se ve lo que ya asomó por detrás de las fichas pasadas */
+@keyframes intro-ficha-nueva {
+  0%,
+  61% {
+    opacity: 0;
+    translate: 0 var(--ficha-desde);
+    scale: var(--ficha-escala);
+    clip-path: inset(-2rem -2rem 92%);
+  }
+  62% {
+    opacity: 1;
+    translate: 0 var(--ficha-desde);
+    scale: var(--ficha-escala);
+    clip-path: inset(-2rem -2rem 92%);
+    animation-timing-function: cubic-bezier(0.3, 0.5, 0.3, 1);
+  }
+  80% {
+    opacity: 1;
+    translate: 0 -4vh;
+    scale: var(--ficha-escala);
+    clip-path: inset(-2rem -2rem 0%);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.15, 1);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    clip-path: inset(-2rem -2rem -4rem);
+  }
+}
+@keyframes intro-fuera {
+  0%,
+  83% {
+    opacity: 1;
+    visibility: visible;
+  }
+  94% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes intro-desvanece {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
