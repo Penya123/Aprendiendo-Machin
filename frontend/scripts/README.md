@@ -44,7 +44,11 @@ nix develop -f shell.nix --arg withBrowserTests true -c node frontend/scripts/ch
 ```
 
 Comprueba que no hay fichas ni enlaces antes de aprobar una lección, que la primera
-aparece por sondeo sin recargar, que el progreso general se actualiza y que las tres
-conservan su orden tras recargar. Verifica viewports 1440/390 px y errores del navegador.
+aparece por sondeo sin recargar, que se ve actividad general sin contadores del índice y que las tres
+conservan su orden tras recargar. Verifica encabezados y navegación sin numeración,
+viewports 1440/768/390 px, desbordamiento horizontal y errores del navegador.
+Las pruebas de componentes (`npm test -w frontend`) comparan además dos índices de
+seis con cinco aprobadas por fallo o fusión: misma vista final sin etiqueta parcial,
+estimación inicial conservada y navegación por aprobadas entre huecos.
 Usa solo datos simulados en localStorage; no llama al backend ni genera contenido real.
 Capturas e informe: `/tmp/deskathon-approved-lessons/` (0600).

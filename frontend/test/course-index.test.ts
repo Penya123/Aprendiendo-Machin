@@ -17,7 +17,7 @@ test("solo renderiza fichas y enlaces ready, conservando su posición", () => {
   const html = render(units);
   assert.equal((html.match(/<li /g) ?? []).length, 1);
   assert.match(html, /href="\/courses\/course\/units\/unit-2"/);
-  assert.match(html, /PC\.3/);
+  assert.doesNotMatch(html, /PC\.3|Lección 3/);
   for (const status of ["queued", "generating", "needs_review", "failed"]) {
     assert.ok(!html.includes(`Título ${status}`));
     assert.ok(!html.includes(`Objetivo ${status}`));

@@ -56,9 +56,8 @@ serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
 });
 
 // La cola vive en memoria: al reiniciar, retoma lo que esta máquina dejó a medias.
-// Antes reabre los cursos anteriores que terminaron con lecciones rechazadas.
+// Los cursos históricos cerrados no se reabren.
 try {
-  await courses.reopenRejected(idPrefix);
   for (const courseId of await courses.listInterrupted(idPrefix)) {
     console.log(`Retomando el curso ${courseId}`);
     await queue.enqueue({ type: "plan", courseId });

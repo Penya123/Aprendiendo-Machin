@@ -5,6 +5,7 @@ export const lessonInputSchema = createCourseRequestSchema.extend({
   title: z.string().trim().min(1).max(300),
   objective: z.string().trim().min(1).max(2000),
   level: courseLevelSchema.default("beginner"),
+  uncoveredObjectives: z.array(z.string()).default([]),
 });
 export type LessonInput = z.input<typeof lessonInputSchema>;
 

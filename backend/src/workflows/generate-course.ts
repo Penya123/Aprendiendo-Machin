@@ -13,16 +13,17 @@ export interface WorkflowDeps {
   agents: Agents;
   courses: Pick<
     CourseRepository,
-    "findForWorkflow" | "markGenerating" | "savePlan" | "loadResearch" | "saveResearch" | "fail" | "close" | "settle"
+    "findForWorkflow" | "markGenerating" | "savePlan" | "loadResearch" | "saveResearch" | "fail" | "settle"
   >;
   units: Pick<
     UnitRepository,
-    "findForWorkflow" | "listByCourse" | "markGenerating" | "loadDraft" | "saveDraft" | "publish"
+    "findForWorkflow" | "listByCourse" | "markGenerating" | "loadDraft" | "saveDraft" | "publish" | "fail"
   >;
   events: Pick<EventRepository, "add">;
   queue: JobQueue;
 }
 
+const isTerminal = (status: string) => status === "ready" || status === "failed";
 const isPending = (status: string) => status === "queued" || status === "generating";
 
 /** Planea el índice y encola la primera lección pendiente. Se puede repetir sin duplicar nada. */
@@ -65,13 +66,13 @@ export async function planCourse(courseId: string, deps: WorkflowDeps): Promise<
  */
 export async function advanceCourse(courseId: string, deps: WorkflowDeps): Promise<void> {
   const { courses, events, units, queue } = deps;
-  const next = (await units.listByCourse(courseId)).find((unit) => unit.status !== "ready");
-  if (next && next.status !== "failed") {
+  const course = await courses.findForWorkflow(courseId);
+  if (!course || !isPending(course.status)) return;
+  const next = (await units.listByCourse(courseId)).find((unit) => !isTerminal(unit.status));
+  if (next) {
     await queue.enqueue({ type: "unit", unitId: next.id });
     return;
   }
-  // Una lección fallida detiene el curso: las posteriores no se generan.
-  if (next) return closeCourse({ ...next, courseId }, technicalReason(next), deps);
   const status = await courses.settle(courseId);
   if (!status) return;
   await events.add({ courseId, agent: "system", step: "save",
@@ -83,18 +84,17 @@ type ClosingUnit = Pick<WorkflowUnit, "id" | "courseId" | "position" | "title" |
 export const technicalReason = ({ title, objective }: Pick<WorkflowUnit, "title" | "objective">) =>
   `No se pudo generar la lección «${title}» por un problema técnico. Objetivo sin cubrir: ${objective}`;
 
-/** Cierra el curso en la lección que agotó sus intentos. Se puede repetir. */
-export async function closeCourse(
+/** Registra un fallo terminal y avanza. Repetirlo tras un reinicio no borra el motivo original. */
+export async function failUnit(
   unit: ClosingUnit,
   reason: string,
-  { courses, events }: Pick<WorkflowDeps, "courses" | "events">,
+  deps: WorkflowDeps,
 ): Promise<void> {
-  const status = await courses.close(unit.courseId, unit.id, reason);
-  if (!status) return;
-  const log = (message: string, unitId?: string) =>
-    events.add({ courseId: unit.courseId, unitId, agent: "system", step: "error", message });
-  await log(reason, unit.id);
-  await log(status === "partial" ? "Curso terminado con las lecciones aprobadas" : "No se pudo generar el curso");
+  if (await deps.units.fail(unit.id, reason)) {
+    await deps.events.add({ courseId: unit.courseId, unitId: unit.id,
+      agent: "system", step: "error", message: reason });
+  }
+  await advanceCourse(unit.courseId, deps);
 }
 
 /**
@@ -106,12 +106,14 @@ export async function generateUnit(
   deps: WorkflowDeps,
   onProgress: () => void = () => {},
 ): Promise<void> {
-  const { agents, units, events } = deps;
+  const { agents, courses, units, events } = deps;
   const unit = await units.findForWorkflow(unitId);
   if (!unit) return; // absorbida por otra lección
+  const course = await courses.findForWorkflow(unit.courseId);
+  if (!course || !isPending(course.status)) return;
   const index = await units.listByCourse(unit.courseId);
   // Orden estricto. También completa el avance si falló justo después de publicar esta lección.
-  if (index.find(({ status }) => status !== "ready")?.id !== unitId || unit.status === "failed") {
+  if (index.find(({ status }) => !isTerminal(status))?.id !== unitId || isTerminal(unit.status)) {
     return advanceCourse(unit.courseId, deps);
   }
   await units.markGenerating(unitId);
@@ -124,6 +126,7 @@ export async function generateUnit(
     level: unit.course.level,
     title: unit.title,
     objective: unit.objective,
+    uncoveredObjectives: index.filter(other => other.position < unit.position && other.status === "failed").map(other => other.objective),
   };
   const following = index.find(
     ({ position, status }) => position === unit.position + 1 && status === "queued",
@@ -215,7 +218,7 @@ export async function generateUnit(
         return advanceCourse(unit.courseId, deps);
       }
       case "close":
-        return closeCourse(unit,
+        return failUnit(unit,
           `No se pudo aprobar la lección «${unit.title}». ${rejectionReason(state.review)}. Objetivo sin cubrir: ${unit.objective}`,
           deps);
     }

@@ -260,6 +260,7 @@ export const mockApi = {
       summary: planned ? fixture.summary : null,
       level: course.level ?? "beginner",
       lessonCount: planned ? fixture.units.length : null,
+      initialLessonCount: planned ? fixture.units.length : null,
       status,
       error: null,
       units,

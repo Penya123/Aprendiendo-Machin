@@ -31,3 +31,20 @@ test("un error de la transacción se propaga para que el workflow reintente", as
   });
   await assert.rejects(createCourseRepository(db).savePlan("course-1", planFixture), /rollback/);
 });
+
+test("la estimación conserva los seis objetivos originales aunque la fusión deje cinco unidades", async () => {
+  const { courseReadyFixture } = await import("@deskathon/contracts/fixtures");
+  const original = courseReadyFixture;
+  const db = createClient("https://database.example.org", "test-server-key", {
+    auth: { persistSession: false }, global: { fetch: async url => {
+      const body = new URL(String(url)).pathname.endsWith("/courses") ? {
+        ...original, lesson_count: 5, plan_objectives: Array.from({ length: 6 }, (_, i) => `Objetivo ${i}`),
+        created_at: original.createdAt,
+      } : [];
+      return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    } },
+  });
+  const result = await createCourseRepository(db).getForUser(original.id, "user");
+  assert.equal(result!.initialLessonCount, 6);
+  assert.equal(result!.lessonCount, 5);
+});

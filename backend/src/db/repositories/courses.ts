@@ -43,7 +43,7 @@ export function createCourseRepository(db: SupabaseClient) {
         await db
           .from("courses")
           .select(
-            "id, topic, title, summary, level, lesson_count, status, error, created_at, units(id, position, title, objective, status)",
+            "id, topic, title, summary, level, lesson_count, plan_objectives, status, error, created_at, units(id, position, title, objective, status)",
           )
           .eq("id", courseId)
           .eq("user_id", userId)
@@ -58,6 +58,7 @@ export function createCourseRepository(db: SupabaseClient) {
         summary: row.summary,
         level: row.level,
         lessonCount: row.lesson_count,
+        initialLessonCount: row.plan_objectives?.length || row.lesson_count,
         status: row.status,
         error: row.error,
         units: row.units,
@@ -123,16 +124,6 @@ export function createCourseRepository(db: SupabaseClient) {
       );
     },
 
-    /**
-     * Una lección agotó sus intentos: registra el motivo, conserva las aprobadas y saca de la
-     * generación a las posteriores, en una transacción. null si no había nada que cerrar.
-     */
-    async close(courseId: string, unitId: string, reason: string): Promise<CourseStatus | null> {
-      return unwrap(
-        await db.rpc("close_course", { p_course_id: courseId, p_unit_id: unitId, p_reason: reason }),
-      );
-    },
-
     /** Reabre los cursos de esta cola que terminaron con lecciones rechazadas. */
     async reopenRejected(runIdPrefix: string): Promise<string[]> {
       return unwrap(await db.rpc("reopen_rejected_courses", { p_run_prefix: runIdPrefix })) ?? [];
@@ -144,7 +135,7 @@ export function createCourseRepository(db: SupabaseClient) {
      */
     async settle(courseId: string): Promise<CourseStatus | null> {
       const course = unwrap(
-        await db.from("courses").select("plan_objectives, units(status, objectives)").eq("id", courseId).maybeSingle(),
+        await db.from("courses").select("plan_objectives, units(status, objectives, error)").eq("id", courseId).maybeSingle(),
       );
       const status = course && finalStatus(course.units, course.plan_objectives ?? []);
       if (!status) return null;
@@ -153,7 +144,8 @@ export function createCourseRepository(db: SupabaseClient) {
           .from("courses")
           .update({
             status,
-            error: status === "failed" ? "No se pudo generar ninguna lección. Inténtalo de nuevo." : null,
+            error: status === "ready" ? null : (course!.units.filter(unit => unit.status === "failed")
+              .map(unit => unit.error).filter(Boolean).join("\n") || "Quedaron objetivos sin cubrir."),
           })
           .eq("id", courseId)
           .in("status", PENDING)

@@ -5,7 +5,7 @@ import { api } from "@/lib/api-client";
 import { isDemoMode } from "@/lib/config";
 import { DeskaExportError, downloadDeskaCourse, exportDeskaCourse } from "@/lib/deska";
 
-export function ExportToDeska({ courseId, ready, total }: { courseId: string; ready: number; total: number }) {
+export function ExportToDeska({ courseId }: { courseId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -32,7 +32,7 @@ export function ExportToDeska({ courseId, ready, total }: { courseId: string; re
         {busy ? "Preparando archivo…" : "Exportar a Deska"}
       </button>
       <p role="status" className="basis-full text-sm text-cajon-ink empty:hidden">
-        {message || (ready < total && `Se exportan solo las lecciones listas (${ready} de ${total}).`)}
+        {message}
       </p>
     </>
   );

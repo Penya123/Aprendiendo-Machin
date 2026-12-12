@@ -64,21 +64,11 @@ export function createMemoryStore(inputs: { topic: string; level: CourseLevel }[
         research.delete(id);
       },
       fail: async (id, message) => finish(findCourse(id), "failed", message),
-      close: async (id, unitId, reason) => {
-        const course = findCourse(id);
-        const unit = units.find((unit) => unit.id === unitId)!;
-        if (!pending(course.status) || unit.status === "ready") return null;
-        for (const other of ofCourse(id)) {
-          if (other.status !== "ready") Object.assign(other, { status: "failed", error: other === unit ? reason : "No se generó" });
-        }
-        finish(course, ofCourse(id).some((unit) => unit.status === "ready") ? "partial" : "failed", reason);
-        return course.status;
-      },
       settle: async (id) => {
         const course = findCourse(id);
         const status = finalStatus(ofCourse(id), course.planObjectives);
         if (!status || !pending(course.status)) return null;
-        finish(course, status, null);
+        finish(course, status, status === "ready" ? null : ofCourse(id).filter(unit => unit.status === "failed").map(unit => unit.error).filter(Boolean).join("\n"));
         return status;
       },
     },
@@ -98,12 +88,21 @@ export function createMemoryStore(inputs: { topic: string; level: CourseLevel }[
         drafts.set(id, JSON.parse(JSON.stringify(state)));
         units.find((unit) => unit.id === id)!.round = round;
       },
+      fail: async (id, reason) => {
+        const unit = units.find(unit => unit.id === id)!;
+        if (!unit || !pending(findCourse(unit.courseId).status) || ["ready", "failed"].includes(unit.status)) return false;
+        if (ofCourse(unit.courseId).some(other => other.position < unit.position && !["ready", "failed"].includes(other.status))) {
+          throw new Error("Hay una lección anterior pendiente");
+        }
+        Object.assign(unit, { status: "failed", error: reason });
+        return true;
+      },
       publish: async (id, content) => {
         const unit = units.find((unit) => unit.id === id)!;
         const course = findCourse(unit.courseId);
         if (unit.status === "ready" || unit.status === "failed" || !pending(course.status)) return false;
         if (!content.review.approved) throw new Error("Solo se publican lecciones aprobadas");
-        if (ofCourse(course.id).some((other) => other.position < unit.position && other.status !== "ready")) {
+        if (ofCourse(course.id).some((other) => other.position < unit.position && !["ready", "failed"].includes(other.status))) {
           throw new Error("Hay una lección anterior sin aprobar");
         }
         if (content.merge) {

@@ -28,7 +28,7 @@ export const courseGeneratingFixture = getCourseResponseSchema.parse(courseGener
 /** Antes de investigar el temario todavía no se conoce el número de lecciones. */
 export const courseQueuedFixture: GetCourseResponse = {
   ...courseGeneratingFixture, status: "queued", title: null, summary: null,
-  lessonCount: null, units: [], events: [],
+  lessonCount: null, initialLessonCount: null, units: [], events: [],
 };
 
 /** GET /api/courses/:courseId con el curso terminado. */

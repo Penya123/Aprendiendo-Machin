@@ -78,10 +78,9 @@ function setup(t: TestContext, hasGold = true) {
   const checkOrder = (step: string, title: string) => {
     const unit = store.units.find(unit => unit.title === title)!;
     assert.ok(unit, title);
-    assert.ok(store.units.every(other => other.position >= unit.position || other.status === "ready"));
+    assert.ok(store.units.every(other => other.position >= unit.position || ["ready", "failed"].includes(other.status)));
     if (unit.position >= 3) {
-      assert.equal(store.units[1]!.status, "ready");
-      assert.ok(store.saved.some(save => save.unitId === originalIndex[1]!.id), "Publica la 2 antes de arrancar la 3–6");
+      assert.ok(["ready", "failed"].includes(store.units[1]!.status), "La 2 terminó antes de arrancar la 3–6");
     }
     calls.push(`${step}:${unit.position}`);
   };
@@ -160,7 +159,7 @@ test("seis lecciones: falta oro esencial incluso con tres fuentes nuevas en la f
   const { jobs } = await finish(store, { ...agents,
     investigar: async input => {
       // La fusión busca la tercera lección como trabajo de la segunda; no la arranca aparte.
-      if (input.title === plan.units[2]!.title) {
+      if (input.title === plan.units[2]!.title && store.units[1]!.status === "generating") {
         mergedSearches += 1;
         assert.equal(store.units[1]!.status, "generating");
         assert.equal(store.units[2]!.status, "queued");
@@ -172,9 +171,9 @@ test("seis lecciones: falta oro esencial incluso con tres fuentes nuevas en la f
   });
   assert.equal(course.status, "partial");
   assert.equal(course.lessonCount, 6);
-  assert.deepEqual(store.units.map(unit => unit.status), ["ready", "failed", "failed", "failed", "failed", "failed"]);
+  assert.deepEqual(store.units.map(unit => unit.status), ["ready", "failed", "ready", "ready", "ready", "ready"]);
   assert.equal(store.units[1]!.content, undefined);
-  assert.equal(store.saved.length, 0);
+  assert.equal(store.saved.length, 4);
   assert.equal(mergedSearches, 1);
   assert.equal(mergedReviews, 1);
   assert.deepEqual(drafts.map(input => input.compact), [false, true, false]);
@@ -184,8 +183,8 @@ test("seis lecciones: falta oro esencial incluso con tres fuentes nuevas en la f
   assert.ok(course.error!.includes(ESSENTIAL));
   assert.ok(course.error!.includes(second.objective));
   assert.ok(store.events.some(event => event.step === "error" && event.message.includes(ESSENTIAL)));
-  assert.ok(calls.every(call => !/:[3-6]$/.test(call)), "No arranca las posteriores antes de aprobar la 2");
-  assert.ok(jobs.filter(job => job.type === "unit").every(job => job.unitId === originalIndex[1]!.id));
+  assert.ok(calls.includes("draft:3") && calls.includes("review:6"));
+  assert.deepEqual(jobs.filter(job => job.type === "unit").map(job => job.unitId), originalIndex.slice(1).map(unit => unit.id));
 });
 
 test("un checkpoint anterior tras la búsqueda vacía retoma la única corrección compacta, sin repetir búsquedas", async t => {
@@ -256,7 +255,7 @@ for (const citations of [false, true]) {
     let drafting = 0;
     let reviewing = 0;
     await finish(store, { ...agents,
-      investigar: async input => input.title === plan.units[2]!.title
+      investigar: async input => input.title === plan.units[2]!.title && store.units[1]!.status === "generating"
         ? found([plan.units[2]!.objective]) : agents.investigar(input),
       redactar: async input => {
         if (input.title === second.title) drafting += 1;
@@ -266,6 +265,7 @@ for (const citations of [false, true]) {
         return redactarLeccion(input, { model: jsonModel(draftOutput(invalid, input.sources)) });
       },
       revisar: async input => {
+        if (input.title !== second.title) return agents.revisar(input);
         reviewing += 1;
         return revisarLeccion(input, { model: jsonModel(reject(issue, null, "quiz")) });
       },
@@ -276,6 +276,6 @@ for (const citations of [false, true]) {
     assert.equal(reviewing, citations ? 0 : 3, "Las citas inválidas se detectan antes del modelo Revisor");
     assert.match(course.error!, citations ? /Citas inválidas:.*S9/ : /Rechazo editorial:.*dos respuestas correctas/);
     assert.doesNotMatch(course.error!, /No encontramos fuentes suficientes|Falta evidencia indispensable/);
-    assert.ok(store.events.some(event => event.step === "error" && event.message === course.error));
+    assert.ok(store.events.some(event => event.step === "error" && event.message === store.units[1]!.error));
   });
 }

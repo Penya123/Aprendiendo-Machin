@@ -420,7 +420,7 @@ corrección compacta. Si falta evidencia de un concepto esencial, busca ese conc
 y después compacta con todos los fragmentos disponibles. Una búsqueda vacía o repetida
 conserva las fuentes y las observaciones anteriores; no obliga a mantener detalles accesorios. Tras otro rechazo descarta el borrador y prueba una sola fusión breve
 con la siguiente unidad en cola, redactada de nuevo y revisada con ambos objetivos.
-Una fusión rechazada cierra el curso y conserva las aprobadas. Los errores técnicos
+Una fusión rechazada falla solo la unidad actual y encola la siguiente, que conserva su lugar y se intenta por separado. Los errores técnicos
 repiten el paso persistido sin gastar un rechazo ni crear otro trabajo de fusión.
 
 `backend/test/first-lesson-latency.test.ts` mide **solo una simulación**: cuatro llamadas
@@ -443,13 +443,23 @@ sin repetir el paso guardado ni restablecer el contador. Los errores técnicos s
 el mismo mecanismo de reintento y no consumen el presupuesto editorial.
 
 `rejectionReason` usa la revisión persistida para distinguir falta de evidencia
-indispensable, citas inválidas y otros rechazos editoriales. El cierre conserva el detalle
-y el objetivo sin cubrir en el error del curso/unidad y en los eventos. No se requiere
-migración ni un cambio en el contrato HTTP.
+indispensable, citas inválidas y otros rechazos editoriales. El fallo conserva el detalle
+y el objetivo sin cubrir en la unidad y en los eventos; al finalizar se agrega al error interno del curso.
 
 La regresión de seis lecciones está en `backend/test/essential-lesson-rescue.test.ts`.
 Usa respuestas de modelo simuladas y los adaptadores reales de redacción y revisión,
 con sus esquemas y comprobaciones de citas. Verifica rescate con búsqueda vacía/repetida,
-cierre por un concepto esencial ausente aunque lleguen tres fuentes nuevas, orden,
+fallo por un concepto esencial ausente aunque lleguen tres fuentes nuevas, continuación en orden,
 recuperación de checkpoints/reinicio/429 y diagnóstico del cierre. No sustituye una
 validación semántica del modelo real sobre un curso nuevo.
+
+
+## Continuación tras una unidad fallida
+
+Aplicar `0006_continue_after_lesson_failure.sql` después de 0005 antes de desplegar este backend. `fail_lesson` registra solo el fallo actual; `publish_lesson` permite avanzar tras `ready` o `failed` y bloquea anteriores pendientes. Se mantienen la publicación y la fusión atómicas y los permisos solo servidor.
+
+`advanceCourse` selecciona la primera unidad no terminal al terminar cada trabajo y al recuperar un curso abierto. El paso persistido `next=close` se conserva por compatibilidad, pero ahora falla solo esa unidad. Un reinicio tras guardar el fallo no lo repite ni pierde el encolado de la siguiente. No se reabren cursos históricos cerrados.
+
+`LessonInput.uncoveredObjectives` incluye los objetivos anteriores fallidos. Investigador, Diseñador y Revisor intentan respaldar el concepto previo pertinente en la nueva lección. No se inventan mecanismos ni se omiten partes esenciales para aprobarla; si tampoco se rescata, se registra ese fallo y se avanza.
+
+`backend/test/continue-generation.test.ts` usa agentes simulados y cola/repositorios de prueba: verifica seis lecciones con fallo de la segunda tras compactar y fusionar (cinco publicadas), seis con fusión aprobada (cinco publicadas, seis objetivos cubiertos), reinicio tras fallo, orden y dependencias sin evidencia. `supabase/test/continue-generation.sh` verifica las restricciones y transacciones en PostgreSQL real desechable. `initialLessonCount` del contrato HTTP conserva la estimación original para el frontend; los diagnósticos siguen dentro del backend.
