@@ -30,7 +30,7 @@ export function GenerationProgress({ course }: { course: CourseResponse }) {
     <section aria-labelledby="progress-heading" className="ficha overflow-hidden">
       <div className="ficha-cabecera px-5 pt-4 pb-3">
         <h2 id="progress-heading" className="heading text-xl">
-          {course.status === "failed" ? "Generación detenida" : planned && ready === total ? "Curso listo" : "Preparando tu curso"}
+          {course.status === "failed" ? "Generación detenida" : course.status === "partial" ? "Curso terminado" : planned && ready === total ? "Curso listo" : "Preparando tu curso"}
         </h2>
         <label htmlFor="course-progress" className="dato mt-2 block text-ink-muted">
           {progressLabel}

@@ -7,10 +7,26 @@ import { StatusBadge } from "./StatusBadge";
 export const canOpenUnit = (unit: UnitSummary) => unit.status === "ready";
 
 /**
+ * Sello de cada lección. Con el curso cerrado no queda trabajo programado: nada puede seguir «en cola»
+ * ni «en revisión», y solo la primera sin aprobar se intentó; las posteriores no se generaron.
+ */
+function unitSeal(unit: UnitSummary, units: UnitSummary[], active: boolean) {
+  if (active || canOpenUnit(unit)) return { status: unit.status };
+  const first = units.find((other) => !canOpenUnit(other));
+  return { status: "failed" as const, label: unit === first ? "Sin cubrir" : "No generada" };
+}
+
+/**
  * Índice como guías de fichero: una ficha por lección con su pestaña escalonada (1 a la izquierda,
  * 2 al centro, 3 a la derecha), como las guías de un cajón. Lo pendiente va a lápiz.
  */
-export function CourseIndex({ courseId, topic, units }: { courseId: string; topic: string; units: UnitSummary[] }) {
+export function CourseIndex({ courseId, topic, units, active }: {
+  courseId: string;
+  topic: string;
+  units: UnitSummary[];
+  /** El curso se sigue generando. */
+  active: boolean;
+}) {
   const columns = Math.min(Math.max(units.length, 1), 4);
   return (
     <ol className="space-y-4">
@@ -36,7 +52,7 @@ export function CourseIndex({ courseId, topic, units }: { courseId: string; topi
               {unit.objective && <span className="mt-1.5 block max-w-[62ch] text-ink-muted">{unit.objective}</span>}
             </span>
             <span className="shrink-0 pt-1">
-              <StatusBadge status={unit.status} />
+              <StatusBadge {...unitSeal(unit, units, active)} />
             </span>
           </span>
         );

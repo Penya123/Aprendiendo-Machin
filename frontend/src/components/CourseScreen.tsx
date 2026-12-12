@@ -16,8 +16,8 @@ import { AlertIcon, ChevronLeftIcon } from "./Icons";
 import { CourseSkeleton } from "./Skeletons";
 import { StatusBadge } from "./StatusBadge";
 
-const stillGenerating = (course: CourseResponse) =>
-  isInProgress(course.status) || course.units.some((u) => isInProgress(u.status));
+/** Manda el estado del curso: una vez cerrado no queda trabajo, aunque una lección no se generara. */
+const stillGenerating = (course: CourseResponse) => isInProgress(course.status);
 
 export function CourseScreen({ params }: { params: Promise<{ courseId: string }> }) {
   const { courseId } = use(params);
@@ -33,7 +33,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
 
   const firstOpen = course.units.find(canOpenUnit);
   const generating = stillGenerating(course);
-  const pendingUnits = course.units.filter((u) => isInProgress(u.status)).length;
+  const pendingUnits = generating ? course.units.filter((u) => !canOpenUnit(u)).length : 0;
 
   return (
     <>
@@ -114,7 +114,10 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
       {course.status === "partial" && (
         <p className="mt-8 flex max-w-3xl items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-warning">
           <AlertIcon className="mt-1 shrink-0" />
-          Algunas lecciones quedaron en revisión. Puedes estudiar las que están listas.
+          <span>
+            El curso terminó antes de cubrir todo el índice. Puedes estudiar las lecciones que están listas.
+            {course.error && <span className="mt-1 block text-sm">{course.error}</span>}
+          </span>
         </p>
       )}
 
@@ -126,7 +129,7 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
             </h2>
             <div className="mt-4">
               {course.units.length > 0 ? (
-                <CourseIndex courseId={course.id} topic={course.topic} units={course.units} />
+                <CourseIndex courseId={course.id} topic={course.topic} units={course.units} active={generating} />
               ) : (
                 <p className="rounded-lg border-2 border-dashed border-line-strong p-6 text-ink-muted">
                   Las fichas aparecerán aquí en cuanto el Diseñador guarde el índice.
