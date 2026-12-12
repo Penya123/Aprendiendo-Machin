@@ -92,6 +92,10 @@ export const reviewSchema = z.object({
   corrections: z.array(
     z.object({
       target: z.enum(["lesson", "example", "exercise", "citations", "quiz"]),
+      excerpt: z
+        .string()
+        .nullable()
+        .describe("Fragmento literal del contenido que hay que corregir, o null si lo que hay es una omisión"),
       issue: text,
       suggestion: text,
     }),

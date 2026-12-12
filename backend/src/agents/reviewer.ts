@@ -2,12 +2,12 @@ import { lessonSchema, reviewSchema, type Lesson, type Review } from "@deskathon
 import { generateText, Output } from "ai";
 import { citationProblems } from "./evidence";
 import { agentSettings, type AgentOptions } from "./model";
-import { reviewerInstructions } from "./prompts/reviewer";
+import { compactReviewInstructions, mergeReviewInstructions, reviewerInstructions } from "./prompts/reviewer";
 import { reviewResult } from "./review-result";
-import { lessonInputSchema, sourcesSchema, type LessonInput, type ResearchedSource } from "./types";
+import { lessonInputSchema, sourcesSchema, type LessonInput, type LessonScope, type ResearchedSource } from "./types";
 
 export async function revisarLeccion(
-  input: LessonInput & { lesson: Lesson; sources: ResearchedSource[] },
+  input: LessonInput & LessonScope & { lesson: Lesson; sources: ResearchedSource[] },
   options: AgentOptions = {},
 ): Promise<Review> {
   const context = lessonInputSchema.parse(input);
@@ -16,8 +16,12 @@ export async function revisarLeccion(
   const problems = citationProblems(lesson, sources);
   const { output } = await generateText({
     ...agentSettings(options),
-    instructions: reviewerInstructions,
-    prompt: JSON.stringify({ ...context, lesson,
+    instructions: [
+      reviewerInstructions,
+      ...(input.compact ? [compactReviewInstructions] : []),
+      ...(input.mergeWith ? [mergeReviewInstructions] : []),
+    ].join("\n\n"),
+    prompt: JSON.stringify({ ...context, ...(input.mergeWith ? { mergeWith: input.mergeWith } : {}), lesson,
       sources: sources.map(({ ref, title, url, excerpts }) => ({ ref, title, url, excerpts })),
       citationProblems: problems }),
     output: Output.object({ schema: reviewSchema }),

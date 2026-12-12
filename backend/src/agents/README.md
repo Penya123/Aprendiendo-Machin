@@ -90,8 +90,8 @@ nix develop -f shell.nix -c npm run agents:concurrent -w backend
 Genera todos los índices y lecciones de los dos temas, registra cada intento y
 guarda checkpoints y el resultado en `/tmp/deskathon-agents/concurrent-courses.json`
 (0600, contiene respuestas del quiz). Comprueba el máximo de cinco intentos por
-ventana, que ambos cursos lleguen a un estado final y que no haya lecciones en
-`failed`; `partial`/`needs_review` sigue siendo un resultado editorial posible.
+ventana, que ambos cursos lleguen a un estado final y que no quede ninguna lección sin
+cerrar; `partial` sigue siendo un resultado editorial posible.
 El límite total de esta comprobación es 20 minutos. No requiere migración ni
 cambios de variables, rutas, modelos, contratos o configuración de AWS.
 Se pueden pasar, en orden, otra ruta de artefacto y otros dos temas después de
@@ -224,7 +224,14 @@ cuando `approved=true`. Si `needsMoreEvidence=true`, volver a
 combinar los resultados conservando las refs previas y redactar con toda la
 evidencia. El ejemplo incluye `mergeResearch` como referencia. Si basta corregir el contenido, volver a
 `redactarLeccion({ ...input, sources, previousLesson: lesson, review })`.
-Después de una ronda automática, dejar `needs_review` si sigue sin aprobación.
+Cada corrección trae en `excerpt` el fragmento literal que falla, o `null`.
+
+Si las correcciones no bastan, `redactarLeccion` y `revisarLeccion` aceptan
+`compact: true` (solo el objetivo y lo indispensable) o
+`mergeWith: { title, objective }` (una sola lección que enseña también la
+siguiente del índice). Hay que pasar lo mismo a los dos. `investigarLeccion`
+lanza `NoEvidenceError` si la búsqueda funcionó pero no dio fuentes: no conviene
+reintentarla igual. El orden de estos pasos está en `workflows/lesson-state.ts`.
 Los agentes no escriben en Supabase ni encolan trabajos; Backend conserva sus
 IDs de unidad y registra los eventos de cada llamada real.
 

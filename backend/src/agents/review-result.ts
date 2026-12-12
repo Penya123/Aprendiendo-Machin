@@ -7,7 +7,7 @@ export function reviewResult(output: Review, problems: Review["corrections"] = [
   const needsMoreEvidence = review.needsMoreEvidence || problems.length > 0 || !!review.missingEvidence?.trim();
   const approved = review.approved && !needsMoreEvidence && corrections.length === 0;
   if (!approved && corrections.length === 0) {
-    corrections.push({ target: "lesson", issue: "La revisión no aprobó el contenido sin indicar una corrección.",
+    corrections.push({ target: "lesson", excerpt: null, issue: "La revisión no aprobó el contenido sin indicar una corrección.",
       suggestion: "Revisar el respaldo de las afirmaciones y detallar los cambios antes de publicar." });
   }
   return reviewSchema.parse({

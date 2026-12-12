@@ -1,25 +1,25 @@
-import { enqueueNextUnit, generateUnit, planCourse, settleCourse, type WorkflowDeps as CourseWorkflowDeps } from "./generate-course";
+import { advanceCourse, closeCourse, generateUnit, planCourse, technicalReason, type WorkflowDeps as CourseWorkflowDeps } from "./generate-course";
 import { generateReinforcement, type ReinforcementWorkflowDeps } from "./generate-reinforcement";
-import type { Job } from "./queue";
+import type { Delivery, Job } from "./queue";
 
 export type WorkflowDeps = CourseWorkflowDeps & ReinforcementWorkflowDeps;
 
 /**
  * Ejecuta un mensaje de la cola. Lo usan la cola local y, después, el worker de SQS.
- * Tras el último intento deja el curso, la unidad o la práctica en failed: el frontend sondea
- * mientras algo siga en queued o generating.
+ * Tras el último intento cierra el curso o la práctica: el frontend sondea mientras algo siga en
+ * queued o generating. Lo que ya se guardó nunca se pierde por un fallo posterior.
  */
 export async function processJob(
   job: Job,
-  { lastAttempt }: { lastAttempt: boolean },
+  delivery: Delivery,
   deps: WorkflowDeps,
 ): Promise<void> {
   try {
     if (job.type === "plan") await planCourse(job.courseId, deps);
-    else if (job.type === "unit") await generateUnit(job.unitId, deps);
+    else if (job.type === "unit") await generateUnit(job.unitId, deps, delivery.progress);
     else await generateReinforcement(job.reinforcementId, deps);
   } catch (error) {
-    if (lastAttempt) await closeAsFailed(job, deps);
+    if (delivery.lastAttempt) await closeAsFailed(job, deps);
     else await announceRetry(job, deps);
     throw error; // la cola lo registra y decide si lo vuelve a entregar
   }
@@ -28,6 +28,8 @@ export async function processJob(
 async function closeAsFailed(job: Job, deps: WorkflowDeps): Promise<void> {
   const { courses, units, reinforcements, events } = deps;
   if (job.type === "plan") {
+    // Con el índice guardado solo faltaba encolar: cerrar el curso perdería su progreso.
+    if ((await units.listByCourse(job.courseId)).length > 0) return advanceCourse(job.courseId, deps);
     await courses.fail(job.courseId, "No se pudo preparar el curso. Inténtalo de nuevo.");
     await events.add({
       courseId: job.courseId,
@@ -51,18 +53,10 @@ async function closeAsFailed(job: Job, deps: WorkflowDeps): Promise<void> {
     });
     return;
   }
-  await units.fail(job.unitId, "No se pudo generar la lección.");
   const unit = await units.findForWorkflow(job.unitId);
   if (!unit) return;
-  await events.add({
-    courseId: unit.courseId,
-    unitId: unit.id,
-    agent: "system",
-    step: "error",
-    message: `No se pudo generar la lección ${unit.position}`,
-  });
-  await settleCourse(unit.courseId, deps);
-  await enqueueNextUnit(unit.courseId, deps);
+  if (unit.status === "ready") return advanceCourse(unit.courseId, deps);
+  await closeCourse(unit, technicalReason(unit), deps);
 }
 
 async function announceRetry(job: Job, { units, reinforcements, events }: WorkflowDeps): Promise<void> {

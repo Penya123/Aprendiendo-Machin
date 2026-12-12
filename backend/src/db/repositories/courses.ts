@@ -110,12 +110,29 @@ export function createCourseRepository(db: SupabaseClient) {
     },
 
     /**
+     * Una lección agotó sus intentos: registra el motivo, conserva las aprobadas y saca de la
+     * generación a las posteriores, en una transacción. null si no había nada que cerrar.
+     */
+    async close(courseId: string, unitId: string, reason: string): Promise<CourseStatus | null> {
+      return unwrap(
+        await db.rpc("close_course", { p_course_id: courseId, p_unit_id: unitId, p_reason: reason }),
+      );
+    },
+
+    /** Reabre los cursos de esta cola que terminaron con lecciones rechazadas. */
+    async reopenRejected(runIdPrefix: string): Promise<string[]> {
+      return unwrap(await db.rpc("reopen_rejected_courses", { p_run_prefix: runIdPrefix })) ?? [];
+    },
+
+    /**
      * Cierra el curso si ya no quedan unidades pendientes y devuelve su estado final.
      * null si sigue en proceso o si otra unidad ya lo cerró.
      */
     async settle(courseId: string): Promise<CourseStatus | null> {
-      const units = unwrap(await db.from("units").select("status").eq("course_id", courseId));
-      const status = finalStatus((units ?? []).map((unit) => unit.status));
+      const course = unwrap(
+        await db.from("courses").select("plan_objectives, units(status, objectives)").eq("id", courseId).maybeSingle(),
+      );
+      const status = course && finalStatus(course.units, course.plan_objectives ?? []);
       if (!status) return null;
       const closed = unwrap(
         await db
@@ -142,10 +159,19 @@ export function createCourseRepository(db: SupabaseClient) {
 }
 export type CourseRepository = ReturnType<typeof createCourseRepository>;
 
-/** Estado del curso según sus unidades, o null si alguna sigue pendiente. */
-export function finalStatus(units: UnitStatus[]): CourseStatus | null {
-  if (units.length === 0 || units.some((status) => PENDING.includes(status))) return null;
-  if (units.every((status) => status === "ready")) return "ready";
-  if (units.every((status) => status === "failed")) return "failed";
-  return "partial";
+/**
+ * Estado del curso según sus unidades, o null si alguna sigue pendiente. Solo está completo si las
+ * lecciones aprobadas cubren todos los objetivos del plan; una fusionada cubre varios.
+ */
+export function finalStatus(
+  units: { status: UnitStatus; objectives: string[] }[],
+  planObjectives: string[],
+): CourseStatus | null {
+  if (units.length === 0 || units.some(({ status }) => status !== "ready" && status !== "failed")) return null;
+  const approved = units.filter((unit) => unit.status === "ready");
+  if (approved.length === 0) return "failed";
+  const covered = new Set(approved.flatMap((unit) => unit.objectives));
+  return approved.length === units.length && planObjectives.every((objective) => covered.has(objective))
+    ? "ready"
+    : "partial";
 }

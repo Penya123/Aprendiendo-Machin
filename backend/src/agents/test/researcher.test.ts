@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { investigarLeccion, investigarTemario } from "../researcher";
+import { NoEvidenceError } from "../types";
 import { lessonInput, mockModel } from "./helpers";
 
 function searchModel(result:
@@ -42,12 +43,10 @@ test("conserva fragmentos nativos y asigna IDs y refs sin pedirlos al modelo", a
 });
 
 test("falla ante búsqueda vacía o error de Parallel sin inventar fuentes", async () => {
-  for (const response of [
-    { search_id: "empty", results: [] },
-    { error: "rate_limit", message: "Try later" },
-  ]) {
-    await assert.rejects(investigarLeccion(lessonInput, { model: searchModel(response) }));
-  }
+  // Sin resultados no es un fallo técnico: el workflow no debe reintentar la misma búsqueda.
+  await assert.rejects(investigarLeccion(lessonInput, { model: searchModel({ search_id: "empty", results: [] }) }), NoEvidenceError);
+  await assert.rejects(investigarLeccion(lessonInput, { model: searchModel({ error: "rate_limit", message: "Try later" }) }),
+    (error: unknown) => !(error instanceof NoEvidenceError));
 });
 
 test("no acepta fuentes escritas en texto por el modelo", async () => {
