@@ -219,14 +219,14 @@ type Topic = Pick<WorkflowUnit, "title" | "objective">;
 
 /** La primera búsqueda es del objetivo; las demás, del concepto que quedó sin respaldo. */
 function researchInput(input: LessonInput, { phase, round, review }: LessonState, merged: Topic | null) {
+  if (phase === "merge" && merged && round === 0) {
+    return { ...input, title: merged.title, objective: merged.objective,
+      missingEvidence: `Respaldar ${merged.objective} junto con ${input.objective}` };
+  }
   if (!review) return input;
   const missingEvidence = review.missingEvidence ?? input.objective;
-  if (phase !== "merge" || !merged || round > 0) return { ...input, missingEvidence };
-  // Al empezar la fusión falta, sobre todo, la evidencia de la siguiente lección.
-  return {
-    ...input, title: merged.title, objective: merged.objective,
-    missingEvidence: `${merged.objective} Se enseña a continuación de «${input.title}», donde faltó: ${missingEvidence}`,
-  };
+  return { ...input, missingEvidence };
+
 }
 
 /** Título y objetivo de la lección combinada, con los textos del índice original. */

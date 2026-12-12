@@ -28,9 +28,6 @@ export const initialState: LessonState = {
   research: null, lesson: null, review: null, absorbedUnitId: null,
 };
 
-/** Correcciones permitidas en cada fase antes de pasar a la siguiente. */
-export const MAX_ROUNDS: Record<LessonState["phase"], number> = { write: 2, compact: 1, merge: 1 };
-
 /** Un progreso ilegible (p. ej. de otra versión) se descarta: la lección empieza de nuevo. */
 export function parseState(saved: unknown): LessonState {
   const state = lessonStateSchema.safeParse(saved);
@@ -47,15 +44,15 @@ export function afterRejection(
   nextUnitId: string | null,
 ): LessonState {
   const rejected = { ...state, lesson, review, corrections: state.corrections + 1 };
-  if (state.round < MAX_ROUNDS[state.phase]) {
-    return { ...rejected, round: state.round + 1, next: review.needsMoreEvidence ? "research" : "draft" };
-  }
-  // Sin ninguna fuente no hay nada que compactar.
-  if (state.phase === "write" && state.research && lesson) {
-    return { ...rejected, phase: "compact", round: 0, next: "draft" };
+  // Solo una corrección del borrador inicial. Compactar es esa corrección, no otra fase de intentos.
+  if (state.phase === "write" && state.round === 0 && state.research && lesson) {
+    return { ...rejected, phase: review.needsMoreEvidence ? "write" : "compact",
+      round: 1, next: review.needsMoreEvidence ? "research" : "draft" };
   }
   if (state.phase !== "merge" && nextUnitId) {
-    return { ...rejected, phase: "merge", round: 0, next: "research", absorbedUnitId: nextUnitId };
+    // El borrador rechazado se descarta: la fusión se redacta desde ambos objetivos y la evidencia.
+    return { ...rejected, phase: "merge", round: 0, next: "research",
+      lesson: null, review: null, absorbedUnitId: nextUnitId };
   }
   return { ...rejected, next: "close" };
 }

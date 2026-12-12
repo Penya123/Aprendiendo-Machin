@@ -128,7 +128,7 @@ test("reiniciar el servidor tras cualquier escritura retoma el curso sin repetir
   assert.ok(interrupted > 15, `Se probaron ${interrupted} puntos de interrupción`);
 });
 
-test("tras agotar las correcciones compacta la lección y la vuelve a revisar", async (t) => {
+test("la única corrección compacta si hay evidencia y conserva las observaciones", async (t) => {
   const { store, course, mock } = setup(t);
   const searches: (string | null | undefined)[] = [];
   const reviewed: { compact?: boolean; excerpt?: string | null }[] = [];
@@ -145,12 +145,12 @@ test("tras agotar las correcciones compacta la lección y la vuelve a revisar", 
     revisar: async (input) => {
       if (input.title !== READ.title) return approval;
       reviewed.push({ compact: input.compact });
-      return input.compact ? approval : rejection("Vida útil del objeto apuntado");
+      return input.compact ? approval : rejection();
     },
   });
-  assert.deepEqual(reviewed, [{ compact: false }, { compact: false }, { compact: false }, { compact: true }]);
+  assert.deepEqual(reviewed, [{ compact: false }, { compact: true }]);
   // Compactar quita lo que no tiene respaldo: no vuelve a buscar.
-  assert.deepEqual(searches, [undefined, "Vida útil del objeto apuntado", "Vida útil del objeto apuntado"]);
+  assert.deepEqual(searches, [undefined]);
   assert.equal(course.status, "ready");
   assert.equal(course.lessonCount, 3);
   assert.ok(store.events.some((event) => event.message.startsWith("Simplificando la lección 1")));
@@ -230,14 +230,28 @@ test("la última lección no tiene con quién fusionarse: agota sus intentos y c
     assert.equal(input.mergeWith ?? null, null);
     return rejection();
   } });
-  assert.equal(reviews, 5, "Tres normales y dos compactas");
+  assert.equal(reviews, 2, "Borrador inicial y una corrección");
   assert.deepEqual(store.units.map((unit) => unit.status), ["ready", "ready", "failed"]);
   assert.equal(course.status, "partial");
 });
 
 test("una fusión rechazada tampoco deja estados colgados ni altera el índice", async (t) => {
   const { store, course, mock } = setup(t);
-  await finish(store, { ...mock, revisar: async () => rejection() });
+  let reviews = 0;
+  let mergedDrafts = 0;
+  await finish(store, { ...mock,
+    redactar: async input => {
+      if (input.mergeWith) {
+        mergedDrafts += 1;
+        assert.equal(input.previousLesson, undefined, "Descarta el borrador rechazado");
+        assert.equal(input.review, undefined);
+      }
+      return mock.redactar(input);
+    },
+    revisar: async () => { reviews += 1; return rejection(); },
+  });
+  assert.equal(reviews, 3, "Dos revisiones separadas y una única revisión de la fusión");
+  assert.equal(mergedDrafts, 1);
   assert.equal(course.status, "failed");
   assert.equal(course.lessonCount, 3);
   assert.deepEqual(store.units.map((unit) => unit.status), ["failed", "failed", "failed"]);
