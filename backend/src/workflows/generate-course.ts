@@ -49,8 +49,8 @@ export async function planCourse(courseId: string, deps: WorkflowDeps): Promise<
     await events.add({ courseId, agent: "system", step: "save", message: "Índice guardado" });
   }
 
-  // Una lección a la vez: cada unidad encola la siguiente al terminar (enqueueNextUnit).
-  // Así no se rebasa el límite de peticiones por minuto de AI Gateway.
+  // Una lección a la vez por curso, conservando la entrega progresiva.
+  // La cuota de AI Gateway se comparte entre cursos en agents/model.ts.
   const first = (await units.listByCourse(courseId)).find((unit) => isPending(unit.status));
   if (first) await queue.enqueue({ type: "unit", unitId: first.id });
   await courses.settle(courseId); // por si ya estaban todas terminadas

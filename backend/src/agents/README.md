@@ -16,6 +16,87 @@ npm test
 El entorno proporciona Node.js 24 y npm. La API y el workflow del mismo workspace
 usan estas funciones desde `backend/src/workflows/agents.ts`.
 
+## Cuota compartida de AI Gateway
+
+`agentSettings` envuelve el modelo de producción con `rateLimitedModel`. Todas las
+llamadas actuales usan `generateText` y pasan por ese punto: investigación del
+temario y de lecciones (incluida Parallel Search), plan, redacción, revisión y refuerzo.
+El middleware limita `doGenerate`; no se usa streaming en este backend.
+
+`gatewayRequestLimiter` es un singleton del proceso con una FIFO independiente
+por `model.modelId`. Guarda la hora de inicio de cada intento en una ventana móvil
+de 60 segundos, con un máximo de cinco. Puede iniciar cinco sin esperar sus
+respuestas. Cuando vence una sola marca de inicio, usa ese cupo inmediatamente;
+no espera a completar un lote. Dos instancias del modelo con el mismo ID comparten
+cuota. El contexto asíncrono del curso se conserva al despachar desde un timer.
+`run` entrega al callback la marca exacta de inicio que consumió el cupo; la
+instrumentación no debe volver a medirla después de los awaits del SDK.
+
+Ante un HTTP 429, pausa los nuevos envíos de ese modelo, sin cancelar los que ya
+están en vuelo. Lee `Retry-After` (segundos o fecha HTTP, sin recortarlo a 60 s),
+incluidas las cabeceras de `cause` cuando Gateway envuelve el error. Sin cabecera
+válida, espera 2/4/8 segundos antes de hasta tres reintentos; son cuatro intentos
+totales y todos vuelven al final de la FIFO. El último 429 también aplica la pausa
+al resto de cursos (16 s de backoff si no hay cabecera). La ventana móvil sigue
+aplicando aunque termine el backoff. Otros errores marcados como transitorios
+conservan un reintento, con 2 s de espera fuera de la FIFO para permitir otros
+envíos listos. Los errores permanentes se propagan.
+
+En AI SDK **7.1.4**, `generateText` reintenta por fuera de `doGenerate` y su
+`getRetryDelayInMs` descarta ciertas esperas de 60 s o más. Por eso configuramos
+`maxRetries: 0`: el limitador controla los reintentos y devuelve el último error
+original al workflow. Este conserva sus dos entregas por trabajo y sus estados
+finales. Referencias verificadas: `node_modules/ai/src/util/prepare-retries.ts`,
+`retry-with-exponential-backoff.ts` y `middleware/wrap-language-model.ts`.
+
+Los 120 s de timeout empiezan en cada envío real, después de la espera en cola.
+Un `abortSignal` externo también puede cancelar una llamada que espera cupo sin
+consumirlo. Los modelos inyectados mediante `AgentOptions.model` son para pruebas;
+si se inyecta un modelo real en una comprobación, envolverlo con `rateLimitedModel`.
+
+El pipeline conserva `investigarTemario → plan → investigar → redactar → revisar`,
+una lección a la vez dentro del curso y guardado progresivo. Los trabajos de otros
+cursos o refuerzos pueden coincidir: la cola actual permite tres trabajos activos
+y el limitador no serializa sus respuestas.
+
+**Alcance en AWS:** `AGENTS.md` registra EC2 con `src/local.ts` (API y worker juntos).
+`backend/infra/systemd/aprendiendo-backend.service` define un único proceso Node,
+sin cluster ni múltiples workers de generación. Esta revisión comprueba la
+configuración del repo. La consulta de solo lectura por SSH no pudo verificar el
+host porque no hay una clave de host conocida; queda pendiente confirmar el
+proceso desplegado. No se cambió AWS. La cuota y los pendientes del limitador viven
+en RAM: no se comparten entre réplicas, procesos,
+reinicios ni otros consumidores de la misma cuenta de Gateway. Para varias
+réplicas haría falta coordinación externa. Los reintentos internos del proveedor
+dentro del servicio Gateway no son envíos que este proceso pueda contar.
+
+Pruebas sin red y con relojes simulados:
+
+```bash
+nix develop -f shell.nix -c npm test -w backend
+nix develop -f shell.nix -c npm run typecheck -w backend
+```
+
+La prueba en vivo usa dos cursos simultáneos sobre los símbolos H y O de la tabla
+periódica, con los agentes, cola y workflow reales y una instancia compartida
+instrumentada de `ModelRequestLimiter`. Usa repositorios de prueba en memoria;
+no escribe en Supabase ni llama al backend desplegado. Necesita `AI_GATEWAY_API_KEY`
+en `backend/.env` y consume Gateway:
+
+```bash
+nix develop -f shell.nix -c npm run agents:concurrent -w backend
+```
+
+Genera todos los índices y lecciones de los dos temas, registra cada intento y
+guarda checkpoints y el resultado en `/tmp/deskathon-agents/concurrent-courses.json`
+(0600, contiene respuestas del quiz). Comprueba el máximo de cinco intentos por
+ventana, que ambos cursos lleguen a un estado final y que no haya lecciones en
+`failed`; `partial`/`needs_review` sigue siendo un resultado editorial posible.
+El límite total de esta comprobación es 20 minutos. No requiere migración ni
+cambios de variables, rutas, modelos, contratos o configuración de AWS.
+Se pueden pasar, en orden, otra ruta de artefacto y otros dos temas después de
+`npm run agents:concurrent -w backend --`.
+
 ## Investigación del temario y planificación
 
 ```ts
