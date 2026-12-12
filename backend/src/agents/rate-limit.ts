@@ -1,3 +1,5 @@
+import { AsyncResource } from "node:async_hooks";
+
 /** Cuota compartida por modelo dentro de un proceso Node; no coordina otras réplicas. */
 const REQUESTS_PER_WINDOW = 5;
 const WINDOW_MS = 60_000;
@@ -110,11 +112,12 @@ export class ModelRequestLimiter {
         reject(signal?.reason);
         this.drain(state);
       };
-      const entry: WaitingAttempt = { notBefore, start: () => {
+      // El timer puede pertenecer a otro curso; preservar su contexto de logs/telemetría.
+      const entry: WaitingAttempt = { notBefore, start: AsyncResource.bind(() => {
         signal?.removeEventListener("abort", onAbort);
         // Invocar ahora: el registro coincide con el inicio real, sin esperar otros resultados.
         try { void attempt().then(resolve, reject); } catch (error) { reject(error); }
-      } };
+      }, "AIModelAttempt") };
       signal?.addEventListener("abort", onAbort, { once: true });
       state.waiting.push(entry);
       this.drain(state);

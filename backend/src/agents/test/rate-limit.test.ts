@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { test, type TestContext } from "node:test";
 import { ModelRequestLimiter } from "../rate-limit";
 
@@ -102,11 +103,14 @@ test("Retry-After acepta HTTP-date y un 429 no se salta llamadas que ya estaban 
   assert.deepEqual(starts.slice(5), [["B4", 90_000], ["A", 90_000]]);
 });
 
-test("sin Retry-After aplica backoff acotado y propaga el error final sin ocultarlo", async t => {
+for (const [label, headers] of [
+  ["sin Retry-After", undefined],
+  ["con Retry-After inválido", { "Retry-After": "inválido" }],
+] as const) test(`${label} aplica backoff acotado y propaga el error final sin ocultarlo`, async t => {
   clock(t);
   const limiter = new ModelRequestLimiter();
   const starts: number[] = [];
-  const error = rateError({ "Retry-After": "inválido" });
+  const error = rateError(headers);
   const failure = limiter.run("modelo", async () => { starts.push(Date.now()); throw error; });
   const rejected = assert.rejects(failure, candidate => candidate === error);
   await flush();
@@ -166,4 +170,18 @@ test("los errores transitorios conservan un reintento y los permanentes fallan d
   attempts = 0;
   await assert.rejects(limiter.run("modelo", async () => { attempts += 1; throw new Error("inválido"); }));
   assert.equal(attempts, 1);
+});
+
+test("conserva el contexto de cada curso cuando un timer libera cupos", async t => {
+  clock(t);
+  const context = new AsyncLocalStorage<string>();
+  const limiter = new ModelRequestLimiter();
+  await Promise.all(Array.from({ length: 5 }, () => limiter.run("modelo", async () => {})));
+  const seen: (string | undefined)[] = [];
+  const calls = ["curso A", "curso B"].map(course => context.run(course, () => limiter.run("modelo", async () => {
+    seen.push(context.getStore());
+  })));
+  await advance(t, 60_000);
+  await Promise.all(calls);
+  assert.deepEqual(seen, ["curso A", "curso B"]);
 });
