@@ -45,8 +45,7 @@ envíos listos. Los errores permanentes se propagan.
 En AI SDK **7.1.4**, `generateText` reintenta por fuera de `doGenerate` y su
 `getRetryDelayInMs` descarta ciertas esperas de 60 s o más. Por eso configuramos
 `maxRetries: 0`: el limitador controla los reintentos y devuelve el último error
-original al workflow. Este conserva sus dos entregas por trabajo y sus estados
-finales. Referencias verificadas: `node_modules/ai/src/util/prepare-retries.ts`,
+original al workflow. Este admite dos entregas para plan/refuerzo y cinco para unidades sin avanzar; guardar un paso restablece las entregas de la unidad. Referencias verificadas: `node_modules/ai/src/util/prepare-retries.ts`,
 `retry-with-exponential-backoff.ts` y `middleware/wrap-language-model.ts`.
 
 Los 120 s de timeout empiezan en cada envío real, después de la espera en cola.
@@ -54,7 +53,7 @@ Un `abortSignal` externo también puede cancelar una llamada que espera cupo sin
 consumirlo. Los modelos inyectados mediante `AgentOptions.model` son para pruebas;
 si se inyecta un modelo real en una comprobación, envolverlo con `rateLimitedModel`.
 
-El pipeline conserva `investigarTemario → plan → investigar → redactar → revisar`,
+El pipeline usa `investigarTemario → plan → [investigar si hace falta] → redactar → revisar`,
 una lección a la vez dentro del curso y guardado progresivo. Los trabajos de otros
 cursos o refuerzos pueden coincidir: la cola actual permite tres trabajos activos
 y el limitador no serializa sus respuestas.
@@ -401,3 +400,28 @@ Pasaron `npm run typecheck` en los tres workspaces y `npm test`: 53 pruebas
 validan contratos, entradas, correcciones, procedencia y conexión con el workflow;
 la detección semántica se verificó con el comando real del refuerzo.
 Los tiempos y aprobaciones de una llamada nueva pueden variar.
+
+
+## Evidencia de entrada y límite editorial
+
+El planificador usa un esquema interno que extiende `planSchema` con
+`firstLessonEvidence` (objeto o `null`). Recibe cada fragmento con su `excerptIndex`
+desde 0 y selecciona solo los que explican todo el primer objetivo. `firstLessonResearch`
+comprueba objetivo exacto, cobertura declarada, refs e índices recuperados antes de reutilizar.
+El Revisor siempre comprueba el contenido final. Los contratos HTTP siguen usando `Plan`.
+
+`course_research` guarda la investigación inicial. `save_course_plan_with_evidence`
+(migración 0005, posterior a 0004) crea el índice y el checkpoint de la primera unidad
+juntos. Un error en planificación conserva la búsqueda y un reinicio tras esa transacción
+retoma la redacción sin buscar otra vez. Sin selección suficiente se hace la búsqueda específica.
+
+El workflow tiene dos revisiones editoriales de la unidad: borrador inicial y una única
+corrección. Si hay evidencia suficiente, la corrección compacta; si falta, investiga el
+concepto indicado. Tras otro rechazo descarta el borrador y prueba una sola fusión breve
+con la siguiente unidad en cola, redactada de nuevo y revisada con ambos objetivos.
+Una fusión rechazada cierra el curso y conserva las aprobadas. Los errores técnicos
+repiten el paso persistido sin gastar un rechazo ni crear otro trabajo de fusión.
+
+`backend/test/first-lesson-latency.test.ts` mide **solo una simulación**: cuatro llamadas
+con selección suficiente, cinco con búsqueda específica. Registra por separado espera
+FIFO y respuesta del modelo simulado; los milisegundos de ese test no son datos del proveedor.

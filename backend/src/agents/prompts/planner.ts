@@ -37,5 +37,12 @@ El nivel de una fuente no sustituye el nivel solicitado: para intermediate no co
 una materia general en una especialización avanzada solo porque una fuente la incluya.
 Antes de responder, fusiona unidades que solo sean subpasos de una misma habilidad. Para un
 tema puntual, no añadas casos derivados solo porque aparezcan en las fuentes; para una materia,
-sí incluye objetivos distintos que cubran sus bloques. No redactes aún lecciones, ejercicios, preguntas ni citas nuevas: habrá investigación adicional
-por unidad. Devuelve solo el objeto de planSchema con todos sus campos.`;
+sí incluye objetivos distintos que cubran sus bloques. No redactes aún lecciones, ejercicios, preguntas ni citas nuevas.
+
+En firstLessonEvidence identifica si los fragmentos recuperados explican TODOS los conceptos necesarios
+para enseñar y practicar el objetivo de units[0] al nivel solicitado. Un temario que solo enumera nombres
+no sirve. No uses conocimiento externo ni la mera coincidencia de palabras para declarar cobertura.
+Si alcanzan, copia el objetivo exacto en objective, pon coversObjective=true y selecciona fragments con
+sourceRef y excerptIndex recibidos (índice desde 0). Incluye solo pasajes que respaldan ese objetivo.
+Si falta cualquier concepto indispensable o no estás seguro, devuelve firstLessonEvidence=null: se buscará
+específicamente. No inventes ni reescribas fragmentos. Devuelve el objeto del esquema con todos sus campos.`;

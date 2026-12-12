@@ -1,5 +1,6 @@
 import { planSchema, type WorkflowAgent, type WorkflowStep } from "@deskathon/contracts";
 import { LessonEvidenceError, NoEvidenceError, type LessonInput, type LessonResearch } from "../agents";
+import { firstLessonResearch } from "../agents/first-lesson-evidence";
 import { mergeResearch } from "../agents/examples/lesson-flow";
 import type { CourseRepository } from "../db/repositories/courses";
 import type { EventRepository } from "../db/repositories/events";
@@ -12,7 +13,7 @@ export interface WorkflowDeps {
   agents: Agents;
   courses: Pick<
     CourseRepository,
-    "findForWorkflow" | "markGenerating" | "savePlan" | "fail" | "close" | "settle"
+    "findForWorkflow" | "markGenerating" | "savePlan" | "loadResearch" | "saveResearch" | "fail" | "close" | "settle"
   >;
   units: Pick<
     UnitRepository,
@@ -33,17 +34,23 @@ export async function planCourse(courseId: string, deps: WorkflowDeps): Promise<
 
   if ((await units.listByCourse(courseId)).length === 0) {
     const input = { topic: course.topic, level: course.level };
-    await events.add({ courseId, agent: "researcher", step: "research",
-      message: "Buscando temarios, conceptos y prerrequisitos" });
-    const research = await agents.investigarTemario(input);
+    let research = await courses.loadResearch(courseId);
+    if (!research) {
+      await events.add({ courseId, agent: "researcher", step: "research",
+        message: "Buscando temario y explicaciones de los conceptos de entrada" });
+      research = await agents.investigarTemario(input);
+      await courses.saveResearch(courseId, research);
+    }
     await events.add({
       courseId,
       agent: "designer",
       step: "plan",
       message: `Planeando el índice con ${research.sources.length} fuentes`,
     });
-    const plan = planSchema.parse(await agents.planear({ ...input, sources: research.sources }));
-    await courses.savePlan(courseId, plan);
+    const planned = await agents.planear({ ...input, sources: research.sources });
+    const plan = planSchema.parse(planned);
+    const reusable = firstLessonResearch({ ...planned, ...plan }, research);
+    await courses.savePlan(courseId, plan, reusable);
     await events.add({ courseId, agent: "system", step: "save", message: "Índice guardado" });
   }
 
@@ -219,14 +226,13 @@ type Topic = Pick<WorkflowUnit, "title" | "objective">;
 
 /** La primera búsqueda es del objetivo; las demás, del concepto que quedó sin respaldo. */
 function researchInput(input: LessonInput, { phase, round, review }: LessonState, merged: Topic | null) {
+  if (phase === "merge" && merged && round === 0) {
+    return { ...input, title: merged.title, objective: merged.objective,
+      missingEvidence: `Respaldar ${merged.objective} junto con ${input.objective}` };
+  }
   if (!review) return input;
   const missingEvidence = review.missingEvidence ?? input.objective;
-  if (phase !== "merge" || !merged || round > 0) return { ...input, missingEvidence };
-  // Al empezar la fusión falta, sobre todo, la evidencia de la siguiente lección.
-  return {
-    ...input, title: merged.title, objective: merged.objective,
-    missingEvidence: `${merged.objective} Se enseña a continuación de «${input.title}», donde faltó: ${missingEvidence}`,
-  };
+  return { ...input, missingEvidence };
 }
 
 /** Título y objetivo de la lección combinada, con los textos del índice original. */

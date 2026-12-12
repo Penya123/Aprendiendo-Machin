@@ -3,6 +3,8 @@ import type { CourseLevel, Plan, UnitStatus } from "@deskathon/contracts";
 import { finalStatus, type WorkflowCourse } from "../../src/db/repositories/courses";
 import type { NewEvent } from "../../src/db/repositories/events";
 import type { UnitContent, WorkflowUnit } from "../../src/db/repositories/units";
+import type { LessonResearch } from "../../src/agents";
+import { initialState } from "../../src/workflows/lesson-state";
 import type { WorkflowDeps } from "../../src/workflows/process-job";
 
 export interface MemoryCourse extends WorkflowCourse {
@@ -28,6 +30,7 @@ export function createMemoryStore(inputs: { topic: string; level: CourseLevel }[
     ...input, id: randomUUID(), lessonCount: null, status: "queued", error: null, planObjectives: [],
   }));
   let units: MemoryUnit[] = [];
+  const research = new Map<string, LessonResearch>();
   const drafts = new Map<string, unknown>();
   const events: NewEvent[] = [];
   const saved: { courseId: string; unitId: string; at: number; stillPending: number }[] = [];
@@ -51,7 +54,15 @@ export function createMemoryStore(inputs: { topic: string; level: CourseLevel }[
     courses: {
       findForWorkflow: async (id) => ({ ...findCourse(id) }),
       markGenerating: async (id) => { if (pending(findCourse(id).status)) findCourse(id).status = "generating"; },
-      savePlan: async (id, plan) => { if (ofCourse(id).length === 0) addPlan(id, plan); },
+      loadResearch: async id => structuredClone(research.get(id) ?? null),
+      saveResearch: async (id, found) => { research.set(id, structuredClone(found)); },
+      savePlan: async (id, plan, firstResearch) => {
+        if (ofCourse(id).length > 0) return;
+        addPlan(id, plan);
+        if (firstResearch) drafts.set(ofCourse(id)[0]!.id,
+          structuredClone({ ...initialState, research: firstResearch, next: "draft" }));
+        research.delete(id);
+      },
       fail: async (id, message) => finish(findCourse(id), "failed", message),
       close: async (id, unitId, reason) => {
         const course = findCourse(id);

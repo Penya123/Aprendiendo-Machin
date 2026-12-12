@@ -19,8 +19,8 @@ test("guarda el nivel elegido y escribe índice y total mediante una sola RPC", 
   assert.equal(await repo.create("user-1", "Probabilidad", "advanced"), "course-1");
   assert.deepEqual(requests[0]!.body, { user_id: "user-1", topic: "Probabilidad", level: "advanced" });
   await repo.savePlan("course-1", planFixture);
-  assert.deepEqual(requests.slice(1), [{ path: "/rest/v1/rpc/save_course_plan",
-    body: { p_course_id: "course-1", p_plan: planFixture } }]);
+  assert.deepEqual(requests.slice(1), [{ path: "/rest/v1/rpc/save_course_plan_with_evidence",
+    body: { p_course_id: "course-1", p_plan: planFixture, p_first_research: null } }]);
 });
 
 test("un error de la transacción se propaga para que el workflow reintente", async () => {

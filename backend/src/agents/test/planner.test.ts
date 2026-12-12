@@ -6,7 +6,7 @@ import { sources } from "./fixtures";
 import { jsonModel } from "./helpers";
 
 const input = { topic: "Probabilidad y estadística", level: "intermediate" as const, sources };
-const planWith = (count: number) => ({ ...planFixture, units: Array.from({ length: count }, (_, i) => ({
+const planWith = (count: number) => ({ ...planFixture, firstLessonEvidence: null, units: Array.from({ length: count }, (_, i) => ({
   title: `Bloque ${i + 1}`, objective: `Aplicar el concepto ${i + 1} a un problema de probabilidad y estadística.`,
 })) });
 
@@ -21,7 +21,7 @@ test("el planificador recibe fragmentos y nivel, sin cantidad prefijada ni UUID"
   const prompt = JSON.parse(text.text);
   assert.equal(prompt.level, "intermediate");
   assert.equal(prompt.topic, input.topic);
-  assert.deepEqual(prompt.sources[0].excerpts, sources[0]!.excerpts);
+  assert.deepEqual(prompt.sources[0].excerpts, sources[0]!.excerpts.map((text, excerptIndex) => ({ text, excerptIndex })));
   assert.equal("lessonCount" in prompt, false);
   assert.equal("id" in prompt.sources[0], false);
   assert.equal(request.responseFormat?.type, "json");
@@ -49,5 +49,15 @@ test("rechaza índices vacíos, excesivos, duplicados o que no puedan entregarse
     { ...planFixture, units: [planFixture.units[0]!, planFixture.units[0]!] },
     { ...planFixture, units: [{ title: "x".repeat(301), objective: "Aplicar una regla." }] },
     { ...planFixture, units: [{ title: "Regla", objective: "x".repeat(2001) }] },
-  ]) await assert.rejects(planearCurso(input, { model: jsonModel(plan) }));
+  ]) await assert.rejects(planearCurso(input, { model: jsonModel({ ...plan, firstLessonEvidence: null }) }));
+});
+
+test("selecciona evidencia del primer objetivo dentro de la misma llamada de planificación", async () => {
+  const plan = planWith(2);
+  const selection = { objective: plan.units[0]!.objective, coversObjective: true,
+    fragments: [{ sourceRef: sources[0]!.ref, excerptIndex: 0 }] };
+  const model = jsonModel({ ...plan, firstLessonEvidence: selection });
+  const result = await planearCurso(input, { model });
+  assert.deepEqual(result.firstLessonEvidence, selection);
+  assert.equal(model.doGenerateCalls.length, 1);
 });

@@ -139,11 +139,13 @@ export function CourseScreen({ params }: { params: Promise<{ courseId: string }>
               Fichas del curso
             </h2>
             <div className="mt-4">
-              {course.units.length > 0 ? (
-                <CourseIndex courseId={course.id} topic={course.topic} units={course.units} active={generating} />
+              {ready.length > 0 ? (
+                <CourseIndex courseId={course.id} topic={course.topic} units={course.units} />
               ) : (
                 <p className="rounded-lg border-2 border-dashed border-line-strong p-6 text-ink-muted">
-                  Las fichas aparecerán aquí en cuanto el Diseñador guarde el índice.
+                  {generating
+                    ? "Las fichas aparecerán aquí en cuanto el Revisor apruebe cada lección."
+                    : "No hay lecciones aprobadas disponibles."}
                 </p>
               )}
             </div>

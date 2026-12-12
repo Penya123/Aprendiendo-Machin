@@ -8,6 +8,7 @@ import {
   type UnitStatus,
 } from "@deskathon/contracts";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sourcesSchema, type LessonResearch } from "../../agents/types";
 import { unwrap } from "../supabase/admin";
 import { createEventRepository } from "./events";
 
@@ -91,8 +92,21 @@ export function createCourseRepository(db: SupabaseClient) {
     },
 
     /** Una transacción: el primer índice gana; un reintento no lo mezcla con otro. */
-    async savePlan(courseId: string, plan: Plan): Promise<void> {
-      unwrap(await db.rpc("save_course_plan", { p_course_id: courseId, p_plan: planSchema.parse(plan) }));
+    async savePlan(courseId: string, plan: Plan, research: LessonResearch | null = null): Promise<void> {
+      unwrap(await db.rpc("save_course_plan_with_evidence", {
+        p_course_id: courseId, p_plan: planSchema.parse(plan), p_first_research: research,
+      }));
+    },
+
+    /** La investigación inicial sobrevive a un 429 o reinicio durante la planificación. */
+    async loadResearch(courseId: string): Promise<LessonResearch | null> {
+      const row = unwrap(await db.from("course_research").select("research").eq("course_id", courseId).maybeSingle());
+      if (!row) return null;
+      return { searchIds: row.research.searchIds, sources: sourcesSchema.parse(row.research.sources) };
+    },
+
+    async saveResearch(courseId: string, research: LessonResearch): Promise<void> {
+      unwrap(await db.from("course_research").upsert({ course_id: courseId, research }));
     },
 
     /** Cierra el curso con error, junto con las unidades que seguían pendientes. */

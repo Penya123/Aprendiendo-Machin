@@ -134,9 +134,9 @@ test("las citas inválidas cuentan como corrección y llevan a la versión compa
       );
     },
   }));
-  assert.deepEqual(modes, [false, false, false, true]);
+  assert.deepEqual(modes, [false, true]);
   assert.equal(course.status, "ready");
-  assert.equal(units[0]!.round, 3);
+  assert.equal(units[0]!.round, 1);
 });
 
 test("un fallo pasajero se reintenta; uno permanente cierra el curso como parcial", async (t) => {

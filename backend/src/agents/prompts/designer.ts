@@ -23,7 +23,7 @@ Si una afirmación sigue sin respaldo en sources, quítala en lugar de reformula
 Devuelve solo el objeto del esquema, con todos sus campos. No añadas campos opcionales.`;
 
 /** Se añade cuando las correcciones no bastaron: menos contenido, todo respaldado. */
-export const compactInstructions = `VERSIÓN COMPACTA. Las correcciones anteriores no bastaron.
+export const compactInstructions = `VERSIÓN COMPACTA. Esta es la única corrección del borrador inicial.
 Reescribe la lección conservando el objetivo completo y solo los conceptos indispensables para lograrlo.
 Elimina afirmaciones secundarias, matices opcionales y ejemplos redundantes, sobre todo lo que objetó la
 revisión y no tenga un pasaje que lo respalde. No añadas conceptos nuevos. Deja un solo ejemplo.
