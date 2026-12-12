@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   getUnitResponseSchema,
   type CourseLevel,
@@ -23,15 +22,17 @@ export interface WorkflowUnit {
   course: { topic: string; level: CourseLevel };
 }
 
+/** Lección aprobada por el Revisor. */
 export interface UnitContent {
-  status: "ready" | "needs_review";
   lesson: Lesson;
   sources: ResearchedSource[];
   review: Review;
+  /** Si absorbe la siguiente lección: cuál, y el título y objetivo de la combinada. */
+  merge: { absorbedUnitId: string; title: string; objective: string } | null;
 }
 
-const PENDING = ["queued", "generating"];
-/** Estados con contenido visible para el alumno. */
+/** needs_review solo queda en cursos anteriores, que se retoman al arrancar. */
+const PENDING = ["queued", "generating", "needs_review"];
 /** Solo se muestran las lecciones aprobadas: una en needs_review no pasó la revisión. */
 export const isReadable = (status: UnitStatus) => status === "ready";
 
@@ -163,115 +164,30 @@ export function createUnitRepository(db: SupabaseClient) {
     },
 
     async markGenerating(unitId: string): Promise<void> {
-      unwrap(
-        await db
-          .from("units")
-          .update({ status: "generating", revision_round: 0 })
-          .eq("id", unitId)
-          .in("status", PENDING),
-      );
+      unwrap(await db.from("units").update({ status: "generating" }).eq("id", unitId).in("status", PENDING));
     },
 
-    async setRevisionRound(unitId: string, round: number): Promise<void> {
-      unwrap(await db.from("units").update({ revision_round: round }).eq("id", unitId));
+    /** Progreso guardado de una lección a medias. El workflow valida su forma. */
+    async loadDraft(unitId: string): Promise<unknown> {
+      const row = unwrap(await db.from("unit_drafts").select("state").eq("unit_id", unitId).maybeSingle());
+      return row?.state ?? null;
+    },
+
+    /** Contiene las respuestas del quiz: unit_drafts es exclusiva del servidor. */
+    async saveDraft(unitId: string, state: object, revisionRound: number): Promise<void> {
+      unwrap(await db.from("unit_drafts").upsert({ unit_id: unitId, state }));
+      unwrap(await db.from("units").update({ revision_round: revisionRound }).eq("id", unitId));
     },
 
     /**
-     * Guarda la lección y, al final, cambia el estado: hasta entonces el alumno no ve nada.
-     * Borra antes lo que dejó un intento interrumpido, así que se puede repetir.
+     * Publica la lección aprobada en una transacción, con la fusión si la hay.
+     * false si ya estaba publicada o el curso se cerró.
      */
-    async saveContent(unitId: string, { status, lesson, sources, review }: UnitContent): Promise<void> {
-      unwrap(await db.from("sources").delete().eq("unit_id", unitId)); // borra también las citas
-      unwrap(await db.from("questions").delete().eq("unit_id", unitId)); // y opciones y respuestas
-
-      // Se conservan los IDs y refs que asignó el Investigador.
-      const sourceIds = new Map(sources.map((source) => [source.ref, source.id]));
-      unwrap(
-        await db.from("sources").insert(
-          sources.map(({ retrievedAt, ...source }) => ({
-            ...source,
-            unit_id: unitId,
-            retrieved_at: retrievedAt,
-          })),
-        ),
-      );
-
-      const citations = lesson.citations.filter((citation) => sourceIds.has(citation.sourceRef));
-      if (citations.length > 0) {
-        unwrap(
-          await db.from("citations").insert(
-            citations.map((citation) => ({
-              unit_id: unitId,
-              source_id: sourceIds.get(citation.sourceRef),
-              claim: citation.claim,
-              excerpt: citation.excerpt,
-            })),
-          ),
-        );
-      }
-
-      const questions = lesson.questions.map((question) => ({
-        ...question,
-        id: randomUUID() as string,
-        optionIds: question.options.map(() => randomUUID() as string),
-      }));
-      unwrap(
-        await db.from("questions").insert(
-          questions.map((question, index) => ({
-            id: question.id,
-            unit_id: unitId,
-            position: index + 1,
-            prompt: question.prompt,
-            objective: question.objective,
-          })),
-        ),
-      );
-      unwrap(
-        await db.from("question_options").insert(
-          questions.flatMap((question) =>
-            question.options.map((label, index) => ({
-              id: question.optionIds[index],
-              question_id: question.id,
-              position: index + 1,
-              label,
-            })),
-          ),
-        ),
-      );
-      unwrap(
-        await db.from("question_answers").insert(
-          questions.map((question) => ({
-            question_id: question.id,
-            correct_option_id: question.optionIds[question.correctOptionIndex],
-            explanation: question.explanation,
-          })),
-        ),
-      );
-
-      unwrap(
-        await db
-          .from("units")
-          .update({
-            status,
-            lesson_markdown: lesson.lessonMarkdown,
-            example_markdown: lesson.exampleMarkdown,
-            exercise: lesson.exercise,
-            review_notes: review,
-            error: null,
-            ready_at: new Date().toISOString(),
-          })
-          .eq("id", unitId)
-          .in("status", PENDING),
-      );
-    },
-
-    async fail(unitId: string, message: string): Promise<void> {
-      unwrap(
-        await db
-          .from("units")
-          .update({ status: "failed", error: message })
-          .eq("id", unitId)
-          .in("status", PENDING),
+    async publish(unitId: string, { lesson, sources, review, merge }: UnitContent): Promise<boolean> {
+      return unwrap(
+        await db.rpc("publish_lesson", {
+          p_unit_id: unitId, p_lesson: lesson, p_sources: sources, p_review: review, p_merge: merge,
+        }),
       );
     },
   };

@@ -72,7 +72,7 @@ async function main() {
   await checkpoint({ finishedAt, summary, result, maxPerWindow });
   assert.ok(maxPerWindow <= 5, "Se excedieron cinco intentos en una ventana móvil");
   assert.ok(result.units.length > 0);
-  assert.ok(result.units.every(unit => unit.status === "ready" || unit.status === "needs_review"), "Alguna lección falló técnicamente");
+  assert.ok(result.units.every(unit => unit.status === "ready" || unit.status === "failed"), "Quedó una lección sin cerrar");
   assert.ok(result.courses.every(course => course.status === "ready" || course.status === "partial"));
   console.log(JSON.stringify({ summary, attempts: attempts.length, maxPerWindow, rateLimits: attempts.filter(attempt => attempt.statusCode === 429).length,
     durationMs: finishedAt - startedAt, artifactPath: outputPath }));

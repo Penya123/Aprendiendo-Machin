@@ -1,84 +1,25 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import type { CourseLevel, CourseStatus, Plan, Review, UnitStatus } from "@deskathon/contracts";
-import { LessonEvidenceError } from "../src/agents";
-import { finalStatus } from "../src/db/repositories/courses";
-import type { UnitContent } from "../src/db/repositories/units";
+import type { CourseLevel, Plan, Review } from "@deskathon/contracts";
+import { LessonEvidenceError, NoEvidenceError } from "../src/agents";
 import { createMockAgents, type Agents } from "../src/workflows/agents";
-import { processJob, type WorkflowDeps } from "../src/workflows/process-job";
 import { createLocalQueue } from "../src/workflows/queue";
-
-interface FakeUnit {
-  id: string;
-  position: number;
-  title: string;
-  objective: string;
-  status: UnitStatus;
-  round: number;
-  content?: UnitContent;
-}
+import { startServer, until } from "./helpers/course-workflow";
+import { createMemoryStore } from "./helpers/memory-store";
 
 /** Ejecuta un curso completo con la cola local y una base de datos en memoria. */
 async function runCourse(t: TestContext, overrides: (mock: Agents) => Partial<Agents> = () => ({}),
   config: { topic?: string; level?: CourseLevel; existingPlan?: Plan } = {}) {
   t.mock.method(console, "error", () => {});
   const mock = createMockAgents({ delayMs: 0 });
-  const course = { id: "c1", topic: config.topic ?? "Punteros en C", level: config.level ?? "beginner", lessonCount: null as number | null, status: "queued" as CourseStatus };
-  const units: FakeUnit[] = (config.existingPlan?.units ?? []).map((unit, i) => ({
-    ...unit, id: `old-u${i + 1}`, position: i + 1, status: "queued", round: 0,
-  }));
-  const jobs: import("../src/workflows/queue").Job[] = [];
-  const events: string[] = [];
-  const pending = (status: string) => status === "queued" || status === "generating";
-  const find = (id: string) => units.find((unit) => unit.id === id)!;
-  let closed!: () => void;
-  const done = new Promise<void>((resolve) => (closed = resolve));
-
-  const queue = createLocalQueue((job, delivery) => { jobs.push(job); return processJob(job, delivery, deps); });
-  const deps: WorkflowDeps = {
-    agents: { ...mock, ...overrides(mock) },
-    queue,
-    reinforcements: {
-      findForWorkflow: async () => null,
-      markGenerating: async () => {},
-      saveContent: async () => {},
-      fail: async () => {},
-    },
-    events: { add: async (event) => void events.push(`${event.step}: ${event.message}`) },
-    courses: {
-      findForWorkflow: async () => ({ ...course }),
-      markGenerating: async () => void (course.status = "generating"),
-      savePlan: async (_id, plan) => {
-        if (units.length) return;
-        course.lessonCount = plan.units.length;
-        plan.units.forEach((unit, index) =>
-          units.push({ ...unit, id: `u${index + 1}`, position: index + 1, status: "queued", round: 0 }),
-        );
-      },
-      fail: async () => {
-        course.status = "failed";
-        closed();
-      },
-      settle: async () => {
-        const status = finalStatus(units.map((unit) => unit.status));
-        if (!status || !pending(course.status)) return null;
-        course.status = status;
-        setImmediate(closed);
-        return status;
-      },
-    },
-    units: {
-      findForWorkflow: async (id) => ({ ...find(id), courseId: course.id, course }),
-      listByCourse: async () => units.map((unit) => ({ ...unit })),
-      markGenerating: async (id) => void (find(id).status = "generating"),
-      setRevisionRound: async (id, round) => void (find(id).round = round),
-      saveContent: async (id, content) => void Object.assign(find(id), { status: content.status, content }),
-      fail: async (id) => void (find(id).status = "failed"),
-    },
-  };
-  await queue.enqueue({ type: "plan", courseId: course.id });
-  await done;
-  return { course, units, events, jobs };
+  const store = createMemoryStore([{ topic: config.topic ?? "Punteros en C", level: config.level ?? "beginner" }]);
+  if (config.existingPlan) store.addPlan(store.courses[0]!.id, config.existingPlan);
+  const ids = store.units.map((unit) => unit.id);
+  const { jobs } = startServer(store, { ...mock, ...overrides(mock) }, { retryDelayMs: () => 0 });
+  await until(() => store.finished);
+  await new Promise<void>((resolve) => setImmediate(resolve)); // el último evento se guarda tras el cierre
+  return { course: store.courses[0]!, units: store.units, jobs, ids,
+    events: store.events.map((event) => `${event.step}: ${event.message}`) };
 }
 
 const rejected = (extra: Partial<Review> = {}): Review => ({
@@ -119,14 +60,16 @@ test("genera las lecciones de una en una y en orden", async (t) => {
   assert.equal(order.length, 3);
 });
 
-test("una lección que falla del todo no detiene las siguientes", async (t) => {
-  const { units } = await runCourse(t, (mock) => ({
-    redactar: async (input) => {
-      if (input.title === "Qué es un puntero") throw new Error("modelo caído");
-      return mock.redactar(input);
-    },
+test("una lección que agota sus intentos técnicos cierra el curso sin arrancar las siguientes", async (t) => {
+  let calls = 0;
+  const { course, units, jobs } = await runCourse(t, () => ({
+    redactar: async () => { calls += 1; throw new Error("modelo caído"); },
   }));
-  assert.deepEqual(units.map((unit) => unit.status), ["failed", "ready", "ready"]);
+  assert.equal(calls, 5);
+  assert.equal(course.status, "failed");
+  assert.match(course.error!, /Qué es un puntero.*problema técnico/);
+  assert.deepEqual(units.map((unit) => unit.status), ["failed", "failed", "failed"]);
+  assert.deepEqual([...new Set(jobs.flatMap((job) => (job.type === "unit" ? job.unitId : [])))], [units[0]!.id]);
 });
 
 test("genera las tres lecciones y cierra el curso", async (t) => {
@@ -161,40 +104,42 @@ test("si falta evidencia vuelve al Investigador y conserva las fuentes anteriore
   }
 });
 
-test("si la búsqueda adicional falla, la corrección sigue con las fuentes que había", async (t) => {
+test("si no hay más evidencia, la corrección sigue con las fuentes que había", async (t) => {
+  let reviews = 0;
   const { units, events } = await runCourse(t, (mock) => ({
     investigar: async (input) => {
-      if (input.missingEvidence) throw new Error("sin resultados");
+      if (input.missingEvidence) throw new NoEvidenceError();
       return mock.investigar(input);
     },
-    revisar: async () => rejected({ needsMoreEvidence: true, missingEvidence: "Más detalle" }),
+    revisar: async (input) =>
+      reviews++ === 0 ? rejected({ needsMoreEvidence: true, missingEvidence: "Más detalle" }) : mock.revisar(input),
   }));
-  assert.deepEqual(units.map((unit) => unit.status), ["needs_review", "needs_review", "needs_review"]);
+  assert.deepEqual(units.map((unit) => unit.status), ["ready", "ready", "ready"]);
   assert.equal(units[0]!.content!.sources.length, 2);
   assert.ok(events.includes("research: No se encontró más evidencia para la lección 1"));
 });
 
-test("las citas inválidas se corrigen dos veces y, si persisten, queda en needs_review", async (t) => {
-  let calls = 0;
+test("las citas inválidas cuentan como corrección y llevan a la versión compacta", async (t) => {
+  const modes: (boolean | undefined)[] = [];
   const { course, units } = await runCourse(t, (mock) => ({
     redactar: async (input) => {
       const draft = await mock.redactar(input);
       if (input.title !== "Qué es un puntero") return draft;
-      calls += 1;
-      if (calls > 1) assert.match(JSON.stringify(input.review), /S9/);
+      modes.push(input.compact);
+      if (modes.length > 1) assert.match(JSON.stringify(input.review), /S9/);
+      if (input.compact) return draft;
       throw new LessonEvidenceError(
-        [{ target: "citations", excerpt: null, issue: "El marcador [S9] no tiene fuente", suggestion: "Quitarlo" }],
+        [{ target: "citations", excerpt: "[S9]", issue: "El marcador [S9] no tiene fuente", suggestion: "Quitarlo" }],
         draft,
       );
     },
   }));
-  assert.equal(calls, 3);
-  assert.equal(course.status, "partial");
-  assert.deepEqual(units.map((unit) => unit.status), ["needs_review", "ready", "ready"]);
-  assert.match(JSON.stringify(units[0]!.content!.review), /S9/);
+  assert.deepEqual(modes, [false, false, false, true]);
+  assert.equal(course.status, "ready");
+  assert.equal(units[0]!.round, 3);
 });
 
-test("un fallo pasajero se reintenta; uno permanente deja la unidad en failed", async (t) => {
+test("un fallo pasajero se reintenta; uno permanente cierra el curso como parcial", async (t) => {
   let failedOnce = false;
   const { course, units, events } = await runCourse(t, (mock) => ({
     redactar: async (input) => {
@@ -209,7 +154,7 @@ test("un fallo pasajero se reintenta; uno permanente deja la unidad en failed", 
   assert.equal(course.status, "partial");
   assert.deepEqual(units.map((unit) => unit.status), ["ready", "ready", "failed"]);
   assert.ok(events.includes("retry: Reintentando la lección 1"));
-  assert.ok(events.includes("error: No se pudo generar la lección 3"));
+  assert.ok(events.includes("error: Curso terminado con las lecciones aprobadas"));
   assert.ok(events.every((event) => !event.includes("modelo caído")));
 });
 
@@ -268,12 +213,12 @@ test("retoma un índice existente sin volver a investigar ni planear ni cambiar 
   const existingPlan = { title: "Índice anterior", summary: "Conservar", units: [
     { title: "Lección anterior", objective: "Aplicar una regla previa." },
   ] };
-  const { course, units, jobs } = await runCourse(t, () => ({
+  const { course, units, jobs, ids } = await runCourse(t, () => ({
     investigarTemario: async () => { throw new Error("No debe volver a investigar"); },
     planear: async () => { throw new Error("No debe reemplazar un índice guardado"); },
   }), { existingPlan });
   assert.equal(course.status, "ready");
-  assert.equal(units[0]!.id, "old-u1");
+  assert.equal(units[0]!.id, ids[0]);
   assert.equal(units[0]!.title, existingPlan.units[0]!.title);
   assert.equal(jobs.filter(job => job.type === "unit").length, 1);
 });
