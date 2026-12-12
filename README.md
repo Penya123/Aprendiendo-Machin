@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/screenshots/banner.jpg" alt="Aprendiendo Machín · Cursos con IA, fuentes reales y prácticas de refuerzo · Deskathon 2026. Ilustración de un equipo trabajando junto a una pizarra con el flujo Investigador → Diseñador → Revisor y Error → Práctica." width="100%">
+
 # Aprendiendo Machin
 
 **Escribe qué quieres aprender. Tres agentes de IA preparan tu curso con fuentes reales, y cada error del quiz se convierte en una práctica nueva.**
