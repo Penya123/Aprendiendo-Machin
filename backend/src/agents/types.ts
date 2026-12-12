@@ -8,6 +8,10 @@ export const lessonInputSchema = createCourseRequestSchema.extend({
 });
 export type LessonInput = z.input<typeof lessonInputSchema>;
 
+/** Búsqueda del temario antes de fijar unidades y objetivos. */
+export const courseResearchInputSchema = createCourseRequestSchema;
+export type CourseResearchInput = z.input<typeof courseResearchInputSchema>;
+
 /** Los IDs se asignan en la app; Backend debe conservarlos al guardar sources. */
 export const evidenceSourceSchema = sourceSchema.extend({
   ref: z.string().regex(/^S[1-9]\d*$/),

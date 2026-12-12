@@ -1,4 +1,4 @@
-import type { Lesson, Review, WorkflowAgent, WorkflowStep } from "@deskathon/contracts";
+import { planSchema, type Lesson, type Review, type WorkflowAgent, type WorkflowStep } from "@deskathon/contracts";
 import { LessonEvidenceError, type LessonInput } from "../agents";
 import { mergeResearch } from "../agents/examples/lesson-flow";
 import type { CourseRepository } from "../db/repositories/courses";
@@ -34,16 +34,17 @@ export async function planCourse(courseId: string, deps: WorkflowDeps): Promise<
   await courses.markGenerating(courseId);
 
   if ((await units.listByCourse(courseId)).length === 0) {
+    const input = { topic: course.topic, level: course.level };
+    await events.add({ courseId, agent: "researcher", step: "research",
+      message: "Buscando temarios, conceptos y prerrequisitos" });
+    const research = await agents.investigarTemario(input);
     await events.add({
       courseId,
       agent: "designer",
       step: "plan",
-      message: `Planeando un índice de ${course.lessonCount} lecciones`,
+      message: `Planeando el índice con ${research.sources.length} fuentes`,
     });
-    const plan = await agents.planear(course);
-    if (plan.units.length !== course.lessonCount) {
-      throw new Error(`El plan trae ${plan.units.length} unidades y se pidieron ${course.lessonCount}`);
-    }
+    const plan = planSchema.parse(await agents.planear({ ...input, sources: research.sources }));
     await courses.savePlan(courseId, plan);
     await events.add({ courseId, agent: "system", step: "save", message: "Índice guardado" });
   }

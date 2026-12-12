@@ -10,12 +10,12 @@ const STEPS = [
   {
     who: "Investigador",
     title: "Busca las fuentes",
-    text: "Para cada objetivo de la lección hace una búsqueda real y guarda títulos, enlaces y fragmentos.",
+    text: "Primero busca fuentes para delimitar el temario. Después investiga cada objetivo y guarda sus enlaces y fragmentos.",
   },
   {
     who: "Diseñador",
     title: "Escribe la ficha",
-    text: "Redacta la lección con un ejemplo, un ejercicio y un quiz, citando solo las fuentes que encontró.",
+    text: "Prepara el índice con la evidencia y tu nivel. Luego escribe cada lección con ejemplo, ejercicio y quiz.",
   },
   {
     who: "Revisor",
@@ -205,7 +205,7 @@ export default function HomePage() {
           Tu próximo tema cabe en una ficha
         </h2>
         <p className="mx-auto mt-4 max-w-[46ch] text-lg text-cajon-ink-muted">
-          Escribe qué quieres aprender. En unos minutos tienes tres lecciones con fuentes que puedes abrir.
+          Escribe qué quieres aprender y elige tu nivel. Recibe un curso con fuentes que puedes abrir.
         </p>
         <a href="#nuevo-curso" className="btn btn-sello relative z-10 mt-8 px-7">
           Escribir un tema

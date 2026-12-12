@@ -16,6 +16,8 @@ import {
   attemptFailedFixture,
   attemptRequestFixture,
   courseReadyFixture,
+  courseQueuedFixture,
+  demoPlan,
   reinforcementReadyFixture,
   unitReadyFixture,
   unitReinforcedFixture,
@@ -24,6 +26,7 @@ import unitReadyJson from "../src/fixtures/unit-ready.json";
 
 test("los fixtures derivados cumplen el contrato", () => {
   getCourseResponseSchema.parse(courseReadyFixture);
+  getCourseResponseSchema.parse(courseQueuedFixture);
   getUnitResponseSchema.parse(unitReinforcedFixture);
 });
 
@@ -76,6 +79,11 @@ test("las citas apuntan a fuentes de la unidad", () => {
 
 test("las entradas inválidas se rechazan", () => {
   assert.equal(createCourseRequestSchema.parse({ topic: "  Punteros en C " }).topic, "Punteros en C");
+  assert.equal(createCourseRequestSchema.parse({ topic: "Punteros en C" }).level, "beginner");
+  for (const level of ["beginner", "intermediate", "advanced"]) {
+    assert.equal(createCourseRequestSchema.parse({ topic: "Punteros en C", level }).level, level);
+  }
+  assert.equal(createCourseRequestSchema.safeParse({ topic: "Punteros en C", level: "experto" }).success, false);
   assert.ok(!createCourseRequestSchema.safeParse({ topic: "   " }).success);
   assert.ok(!createCourseRequestSchema.safeParse({ topic: "a".repeat(201) }).success);
   const answer = attemptRequestFixture.answers[0]!;
@@ -94,5 +102,14 @@ test("los esquemas de los agentes se convierten a JSON Schema sin campos opciona
   };
   for (const schema of [planSchema, lessonSchema, reviewSchema, reinforcementSchema]) {
     check(z.toJSONSchema(schema));
+  }
+});
+
+test("los planes simulados reflejan el alcance y el nivel sin imponer cantidad al agente real", () => {
+  assert.equal(demoPlan("Operador de dirección en C").units.length, 1);
+  assert.equal(demoPlan("Probabilidad y estadística", "intermediate").units.length, 6);
+  for (const level of ["beginner", "intermediate", "advanced"] as const) {
+    const plan = planSchema.parse(demoPlan("Probabilidad y estadística", level));
+    assert.equal(new Set(plan.units.map(unit => unit.objective)).size, plan.units.length);
   }
 });

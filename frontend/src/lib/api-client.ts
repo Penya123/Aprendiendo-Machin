@@ -2,6 +2,7 @@
 
 import type {
   CourseResponse,
+  CourseLevel,
   CreateCourseResponse,
   CreateQuizAttemptRequest,
   CreateQuizAttemptResponse,
@@ -15,7 +16,7 @@ import { getAccessToken } from "./supabase/client";
 export { ApiError };
 
 export interface Api {
-  createCourse(topic: string): Promise<CreateCourseResponse>;
+  createCourse(topic: string, level?: CourseLevel): Promise<CreateCourseResponse>;
   getCourse(courseId: string): Promise<CourseResponse>;
   getUnit(unitId: string): Promise<UnitResponse>;
   submitQuizAttempt(unitId: string, body: CreateQuizAttemptRequest): Promise<CreateQuizAttemptResponse>;
@@ -53,10 +54,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 const httpApi: Api = {
-  createCourse: (topic) =>
+  createCourse: (topic, level = "beginner") =>
     request<CreateCourseResponse>("/api/courses", {
       method: "POST",
-      body: JSON.stringify({ topic }),
+      body: JSON.stringify({ topic, level }),
     }),
   getCourse: (courseId) => request<CourseResponse>(`/api/courses/${encodeURIComponent(courseId)}`),
   getUnit: (unitId) => request<UnitResponse>(`/api/units/${encodeURIComponent(unitId)}`),

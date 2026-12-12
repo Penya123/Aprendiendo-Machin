@@ -17,11 +17,11 @@ const timeFormat = new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-d
  */
 export function GenerationProgress({ course }: { course: CourseResponse }) {
   const ready = course.units.filter((u) => u.status === "ready").length;
-  const total = course.units.length || course.lessonCount;
+  const total = course.units.length;
   const planned = course.units.length > 0;
   const events = (course.events ?? []).slice(-8);
   const progressLabel = planned
-    ? `${ready} de ${total} lecciones listas`
+    ? `${ready} de ${total} ${total === 1 ? "lección lista" : "lecciones listas"}`
     : course.status === "failed"
       ? "La generación se detuvo"
       : "Preparando el índice del curso…";
