@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { investigarLeccion } from "../researcher";
+import { investigarLeccion, investigarTemario } from "../researcher";
 import { lessonInput, mockModel } from "./helpers";
 
 function searchModel(result:
@@ -54,4 +54,16 @@ test("no acepta fuentes escritas en texto por el modelo", async () => {
   await assert.rejects(investigarLeccion(lessonInput, {
     model: mockModel([{ type: "text", text: JSON.stringify({ results: [page] }) }]),
   }));
+});
+
+test("investiga conceptos y prerrequisitos del tema y nivel con la respuesta nativa", async () => {
+  const model = searchModel({ search_id: "outline-search", results: [page] });
+  const result = await investigarTemario({ topic: "Probabilidad y estadística", level: "intermediate" }, { model });
+  assert.equal(result.sources[0]!.url, page.url);
+  assert.deepEqual(result.searchIds, ["outline-search"]);
+  const prompt = JSON.stringify(model.doGenerateCalls[0]!.prompt);
+  assert.match(prompt, /prerrequisitos/);
+  assert.match(prompt, /intermediate/);
+  assert.match(prompt, /Probabilidad y estadística/);
+  assert.doesNotMatch(prompt, /lessonCount/);
 });

@@ -20,6 +20,7 @@ El paquete se publica como TypeScript sin compilar, así que cada aplicación ne
 
 | Fixture | Representa |
 | --- | --- |
+| `courseQueuedFixture` | Curso sin índice: `lessonCount=null` y `units=[]` |
 | `courseGeneratingFixture` | Curso con una lección lista, una generándose y otra en cola, más la actividad de los agentes |
 | `courseReadyFixture` | Curso terminado |
 | `unitReadyFixture` | Lección con fuentes y quiz sin contestar |
@@ -32,6 +33,8 @@ El paquete se publica como TypeScript sin compilar, así que cada aplicación ne
 
 ## Reglas del contrato
 
+- `POST /api/courses` acepta `{ topic, level? }`: `level` es `beginner` (por defecto), `intermediate` o `advanced`. Un valor inválido se rechaza.
+- `GET /api/courses/:id` devuelve `lessonCount=null` antes del índice; después es la cantidad real de `units` (1–20).
 - Los campos de contenido son `null` y las listas están vacías hasta que se generan. Mirar siempre `status`.
 - `[S1]` en `lessonMarkdown` corresponde a la fuente cuyo `ref` es `S1`.
 - Se puede contestar todo el quiz o solo algunas preguntas; `score.total` cuenta las contestadas.

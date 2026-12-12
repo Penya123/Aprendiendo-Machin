@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import type { CourseStatus, Review, UnitStatus } from "@deskathon/contracts";
-import { CoursePlanError, LessonEvidenceError } from "../src/agents";
+import type { CourseLevel, CourseStatus, Plan, Review, UnitStatus } from "@deskathon/contracts";
+import { LessonEvidenceError } from "../src/agents";
 import { finalStatus } from "../src/db/repositories/courses";
 import type { UnitContent } from "../src/db/repositories/units";
 import { createMockAgents, type Agents } from "../src/workflows/agents";
@@ -19,18 +19,22 @@ interface FakeUnit {
 }
 
 /** Ejecuta un curso completo con la cola local y una base de datos en memoria. */
-async function runCourse(t: TestContext, overrides: (mock: Agents) => Partial<Agents> = () => ({})) {
+async function runCourse(t: TestContext, overrides: (mock: Agents) => Partial<Agents> = () => ({}),
+  config: { topic?: string; level?: CourseLevel; existingPlan?: Plan } = {}) {
   t.mock.method(console, "error", () => {});
   const mock = createMockAgents({ delayMs: 0 });
-  const course = { id: "c1", topic: "Punteros en C", level: "beginner" as const, lessonCount: 3, status: "queued" as CourseStatus };
-  const units: FakeUnit[] = [];
+  const course = { id: "c1", topic: config.topic ?? "Punteros en C", level: config.level ?? "beginner", lessonCount: null as number | null, status: "queued" as CourseStatus };
+  const units: FakeUnit[] = (config.existingPlan?.units ?? []).map((unit, i) => ({
+    ...unit, id: `old-u${i + 1}`, position: i + 1, status: "queued", round: 0,
+  }));
+  const jobs: import("../src/workflows/queue").Job[] = [];
   const events: string[] = [];
   const pending = (status: string) => status === "queued" || status === "generating";
   const find = (id: string) => units.find((unit) => unit.id === id)!;
   let closed!: () => void;
   const done = new Promise<void>((resolve) => (closed = resolve));
 
-  const queue = createLocalQueue((job, delivery) => processJob(job, delivery, deps));
+  const queue = createLocalQueue((job, delivery) => { jobs.push(job); return processJob(job, delivery, deps); });
   const deps: WorkflowDeps = {
     agents: { ...mock, ...overrides(mock) },
     queue,
@@ -45,6 +49,8 @@ async function runCourse(t: TestContext, overrides: (mock: Agents) => Partial<Ag
       findForWorkflow: async () => ({ ...course }),
       markGenerating: async () => void (course.status = "generating"),
       savePlan: async (_id, plan) => {
+        if (units.length) return;
+        course.lessonCount = plan.units.length;
         plan.units.forEach((unit, index) =>
           units.push({ ...unit, id: `u${index + 1}`, position: index + 1, status: "queued", round: 0 }),
         );
@@ -72,7 +78,7 @@ async function runCourse(t: TestContext, overrides: (mock: Agents) => Partial<Ag
   };
   await queue.enqueue({ type: "plan", courseId: course.id });
   await done;
-  return { course, units, events };
+  return { course, units, events, jobs };
 }
 
 const rejected = (extra: Partial<Review> = {}): Review => ({
@@ -207,7 +213,7 @@ test("un fallo pasajero se reintenta; uno permanente deja la unidad en failed", 
   assert.ok(events.every((event) => !event.includes("modelo caído")));
 });
 
-test("si el plan falla o no trae las lecciones pedidas, el curso queda en failed", async (t) => {
+test("si el plan devuelve un índice vacío, el curso queda en failed", async (t) => {
   const { course, units } = await runCourse(t, (mock) => ({
     planear: async (input) => ({ ...(await mock.planear(input)), units: [] }),
   }));
@@ -215,16 +221,79 @@ test("si el plan falla o no trae las lecciones pedidas, el curso queda en failed
   assert.equal(units.length, 0);
 });
 
-test("el workflow reintenta CoursePlanError y cierra sin guardar un plan incompleto", async (t) => {
+test("si falla la investigación inicial, reintenta y cierra sin inventar un plan", async (t) => {
   let calls = 0;
   const { course, units, events } = await runCourse(t, () => ({
-    planear: async ({ lessonCount }) => {
-      calls += 1;
-      throw new CoursePlanError(lessonCount, lessonCount - 1);
-    },
+    investigarTemario: async () => { calls += 1; throw new Error("sin evidencia"); },
+    planear: async () => { throw new Error("No debe planear sin evidencia"); },
   }));
   assert.equal(calls, 2);
   assert.equal(course.status, "failed");
   assert.equal(units.length, 0);
   assert.ok(events.includes("retry: Reintentando el plan del curso"));
+});
+
+for (const [topic, level, count] of [["Operador de dirección en C", "beginner", 1],
+  ["Probabilidad y estadística", "intermediate", 6]] as const) {
+  test(`investiga antes del índice y encola exactamente ${count} unidades para ${topic}`, async (t) => {
+    let researched = false;
+    let lessonCalls = 0;
+    const { course, units, jobs } = await runCourse(t, mock => ({
+      investigarTemario: async input => {
+        assert.deepEqual(input, { topic, level });
+        researched = true;
+        return mock.investigarTemario(input);
+      },
+      planear: async input => {
+        assert.ok(researched);
+        assert.equal(input.level, level);
+        assert.ok(input.sources[0]!.excerpts.length > 0);
+        assert.equal("lessonCount" in input, false);
+        return { title: topic, summary: "Índice investigado", units: Array.from({ length: count }, (_, i) => ({
+          title: `Concepto ${i + 1}`, objective: `Aplicar el concepto ${i + 1} de ${topic}.`,
+        })) };
+      },
+      investigar: async input => { assert.equal(input.level, level); lessonCalls += 1; return mock.investigar(input); },
+      redactar: async input => { assert.equal(input.level, level); return mock.redactar(input); },
+      revisar: async input => { assert.equal(input.level, level); return mock.revisar(input); },
+    }), { topic, level });
+    assert.equal(course.status, "ready");
+    assert.equal(course.lessonCount, count);
+    assert.equal(lessonCalls, count);
+    assert.deepEqual(jobs.filter(job => job.type === "unit").map(job => job.unitId), units.map(unit => unit.id));
+  });
+}
+
+test("retoma un índice existente sin volver a investigar ni planear ni cambiar IDs", async (t) => {
+  const existingPlan = { title: "Índice anterior", summary: "Conservar", units: [
+    { title: "Lección anterior", objective: "Aplicar una regla previa." },
+  ] };
+  const { course, units, jobs } = await runCourse(t, () => ({
+    investigarTemario: async () => { throw new Error("No debe volver a investigar"); },
+    planear: async () => { throw new Error("No debe reemplazar un índice guardado"); },
+  }), { existingPlan });
+  assert.equal(course.status, "ready");
+  assert.equal(units[0]!.id, "old-u1");
+  assert.equal(units[0]!.title, existingPlan.units[0]!.title);
+  assert.equal(jobs.filter(job => job.type === "unit").length, 1);
+});
+
+test("reencolar un trabajo pendiente o en curso conserva su ID y no duplica generaciones", async () => {
+  let calls = 0;
+  let release!: () => void;
+  let started!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const running = new Promise<void>(resolve => { started = resolve; });
+  const queue = createLocalQueue(async () => { calls += 1; started(); await gate; });
+  const job = { type: "unit" as const, unitId: "u1" };
+  const firstId = await queue.enqueue(job);
+  assert.equal(await queue.enqueue(job), firstId);
+  await running;
+  assert.equal(await queue.enqueue(job), firstId);
+  release();
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(calls, 1);
+  assert.notEqual(await queue.enqueue(job), firstId);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(calls, 2);
 });

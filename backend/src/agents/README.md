@@ -16,35 +16,59 @@ npm test
 El entorno proporciona Node.js 24 y npm. La API y el workflow del mismo workspace
 usan estas funciones desde `backend/src/workflows/agents.ts`.
 
-## Planificador
+## Investigación del temario y planificación
 
 ```ts
-import { planearCurso } from "./agents/index";
+import { investigarTemario, planearCurso } from "./agents/index";
 
-const plan = await planearCurso({
-  topic: "Punteros en C",
-  level: "beginner", // beginner | intermediate | advanced
-  lessonCount: 3,    // entero de 1 a 20
-});
+const input = { topic: "Probabilidad y estadística", level: "intermediate" as const };
+const research = await investigarTemario(input);
+const plan = await planearCurso({ ...input, sources: research.sources });
 ```
 
-Devuelve el `Plan` compartido con unidades ordenadas por prerrequisitos. Usa
-`planSchema`, el modelo y el límite de tiempo comunes. Valida el número exacto,
-los límites de títulos y objetivos y que no se repitan. Si la cantidad difiere,
-lanza `CoursePlanError` con `expected` y `actual`: no completa ni trunca el plan.
-El workflow conserva su política de reintento y estado `failed` al agotarlos.
+`investigarTemario` reutiliza el adaptador nativo de Parallel Search para buscar
+conceptos, temarios y prerrequisitos según tema y nivel. `planearCurso` recibe los
+fragmentos antes de decidir el índice; no recibe `lessonCount`. Devuelve `Plan`
+con entre 1 y 20 unidades ordenadas por prerrequisitos. La cantidad es la longitud
+del índice. Comprueba límites de títulos y objetivos y evita repeticiones exactas.
+El nivel predeterminado es `beginner`. Los niveles intermedio y avanzado ya existían;
+ahora el alumno puede elegirlos desde la portada.
 
-`AGENTS=real` conecta `createRealAgents().planear` con esta función. `AGENTS=mock`
-conserva el planificador simulado y no necesita credenciales. Para probar los dos
-temas de la demo con el modelo real, sin Supabase ni AWS:
+El workflow investiga antes del plan solo si el curso no tiene unidades guardadas.
+Conserva el índice existente al reintentar y sigue generando las unidades en secuencia.
+El nivel acompaña a la investigación, redacción y revisión de cada lección.
+`AGENTS=mock` conserva las firmas y produce datos explícitamente simulados.
+
+Prueba real de los dos alcances solicitados, sin Supabase ni AWS:
 
 ```bash
 nix develop -f shell.nix -c npm run agents:plans -w backend
 ```
 
-Imprime los objetivos para revisar su pertinencia y guarda planes, modelo y tiempos
-por tema en `/tmp/deskathon-agents/plans.json` (0600). Usa la clave del servidor
-en `backend/.env`; una llamada fallida sale con código 1 sin sustituirla por un mock.
+Prueba «Operador de dirección en C» como Principiante y «Probabilidad y estadística»
+como Intermedio. Guarda fuentes, fragmentos, búsquedas, índices y tiempos en
+`/tmp/deskathon-agents/adaptive-plans.json` (0600). Exige cantidades de 1–20 y un
+índice más amplio para la materia. Usa `AI_GATEWAY_API_KEY` de `backend/.env`;
+una llamada fallida termina con código 1 sin sustituirla por un mock.
+
+## Persistencia del índice
+
+Aplicar **`supabase/migrations/0003_adaptive_course_outline.sql` antes del deploy**.
+`lessonCount` es `null` mientras no hay índice y después coincide con `units.length`.
+La RPC `save_course_plan` guarda título, resumen, total y unidades en una transacción,
+con bloqueo por curso. El primer índice guardado gana: ni un reintento ni dos
+escritores concurrentes pueden mezclar índices. Los cursos anteriores conservan
+sus unidades, IDs, intentos y refuerzos. La cola local deduplica trabajos pendientes
+y en curso para que reanudar un plan no lance dos generaciones de la misma unidad.
+
+Prueba con PostgreSQL local desechable (no usa la base remota ni credenciales):
+
+```bash
+nix develop -f shell.nix --arg withDatabaseTests true -c bash supabase/test/adaptive-course-outline.sh
+```
+
+Comprueba 1/6 unidades, rollback a mitad de la escritura, dos escritores concurrentes,
+permisos solo para el servidor y conservación de los datos anteriores.
 
 ## Investigación
 

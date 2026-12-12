@@ -5,6 +5,7 @@ import { planFixture } from "@deskathon/contracts/fixtures";
 import {
   generarRefuerzo,
   investigarLeccion,
+  investigarTemario,
   planearCurso,
   redactarLeccion,
   redactarRefuerzo,
@@ -17,7 +18,8 @@ import {
 
 /** Agentes que usa el workflow. Las firmas son las del módulo backend/src/agents. */
 export interface Agents {
-  /** Debe devolver exactamente lessonCount unidades. */
+  investigarTemario: typeof investigarTemario;
+  /** El modelo decide entre 1 y 20 unidades a partir de las fuentes. */
   planear: typeof planearCurso;
   investigar: typeof investigarLeccion;
   redactar: typeof redactarLeccion;
@@ -44,6 +46,7 @@ export function createRealAgents(): Agents {
     throw new Error("AGENTS=real necesita AI_GATEWAY_API_KEY en backend/.env");
   }
   return {
+    investigarTemario,
     planear: planearCurso,
     investigar: investigarLeccion,
     redactar: redactarLeccion,
@@ -59,9 +62,13 @@ export function createRealAgents(): Agents {
  */
 export function createMockAgents({ delayMs = 1200 } = {}): Agents {
   const mock: Agents = {
-    async planear({ topic, lessonCount }) {
+    async investigarTemario({ topic, level = "beginner" }) {
+      return mock.investigar({ topic, level, title: "Temario y prerrequisitos", objective: `Delimitar ${topic} para nivel ${level}.` });
+    },
+    async planear({ topic, level = "beginner" }) {
       await sleep(delayMs);
-      if (/puntero/i.test(topic) && lessonCount === planFixture.units.length) return planFixture;
+      if (/puntero/i.test(topic) && level === "beginner") return planFixture;
+      const lessonCount = /operador|\?$/.test(topic.toLowerCase()) ? 1 : /estad[ií]stica|materia/i.test(topic) ? 6 : 3;
       return {
         title: `Introducción a ${topic}`,
         summary: `Minicurso simulado sobre ${topic}.`,

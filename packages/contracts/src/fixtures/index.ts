@@ -24,6 +24,12 @@ export const planFixture = planSchema.parse(planJson);
 /** GET /api/courses/:courseId con la primera lección lista y las demás en proceso. */
 export const courseGeneratingFixture = getCourseResponseSchema.parse(courseGeneratingJson);
 
+/** Antes de investigar el temario todavía no se conoce el número de lecciones. */
+export const courseQueuedFixture: GetCourseResponse = {
+  ...courseGeneratingFixture, status: "queued", title: null, summary: null,
+  lessonCount: null, units: [], events: [],
+};
+
 /** GET /api/courses/:courseId con el curso terminado. */
 export const courseReadyFixture: GetCourseResponse = {
   ...courseGeneratingFixture,

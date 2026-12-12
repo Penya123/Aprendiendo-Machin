@@ -70,7 +70,8 @@ export const getCourseResponseSchema = z.object({
   title: z.string().nullable(),
   summary: z.string().nullable(),
   level: courseLevelSchema,
-  lessonCount: z.number().int(),
+  /** null antes del índice; después coincide con units.length. */
+  lessonCount: z.number().int().min(1).max(20).nullable(),
   status: courseStatusSchema,
   error: z.string().nullable(),
   /** Ordenadas por position. Vacío hasta que se guarda el plan. */

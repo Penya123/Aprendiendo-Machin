@@ -1,4 +1,5 @@
 import {
+  planSchema,
   getCourseResponseSchema,
   type CourseLevel,
   type CourseStatus,
@@ -14,7 +15,7 @@ export interface WorkflowCourse {
   id: string;
   topic: string;
   level: CourseLevel;
-  lessonCount: number;
+  lessonCount: number | null;
   status: CourseStatus;
 }
 
@@ -89,22 +90,9 @@ export function createCourseRepository(db: SupabaseClient) {
       );
     },
 
-    /** Guarda el índice. Repetirlo no duplica las unidades que ya existen. */
+    /** Una transacción: el primer índice gana; un reintento no lo mezcla con otro. */
     async savePlan(courseId: string, plan: Plan): Promise<void> {
-      unwrap(
-        await db.from("courses").update({ title: plan.title, summary: plan.summary }).eq("id", courseId),
-      );
-      unwrap(
-        await db.from("units").upsert(
-          plan.units.map((unit, index) => ({
-            course_id: courseId,
-            position: index + 1,
-            title: unit.title,
-            objective: unit.objective,
-          })),
-          { onConflict: "course_id,position", ignoreDuplicates: true },
-        ),
-      );
+      unwrap(await db.rpc("save_course_plan", { p_course_id: courseId, p_plan: planSchema.parse(plan) }));
     },
 
     /** Cierra el curso con error, junto con las unidades que seguían pendientes. */

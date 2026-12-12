@@ -16,6 +16,7 @@ import {
   attemptFailedFixture,
   attemptRequestFixture,
   courseReadyFixture,
+  courseQueuedFixture,
   reinforcementReadyFixture,
   unitReadyFixture,
   unitReinforcedFixture,
@@ -24,6 +25,7 @@ import unitReadyJson from "../src/fixtures/unit-ready.json";
 
 test("los fixtures derivados cumplen el contrato", () => {
   getCourseResponseSchema.parse(courseReadyFixture);
+  getCourseResponseSchema.parse(courseQueuedFixture);
   getUnitResponseSchema.parse(unitReinforcedFixture);
 });
 
