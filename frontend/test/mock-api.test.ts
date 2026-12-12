@@ -41,4 +41,43 @@ test("conserva un curso demo anterior con sus IDs, intento y práctica guardados
   assert.equal(unit.reinforcements[0].id, "old-reinforcement");
   assert.equal(unit.reinforcements[0].status, "ready");
   assert.deepEqual(JSON.parse(storage.get(key)!), state);
+  await mockApi.createCourse("Probabilidad y estadística", "advanced");
+  assert.deepEqual(JSON.parse(storage.get(key)!).old, state.old);
+});
+
+test("guarda índices adaptativos y mantiene el total y el quiz al recargar", async () => {
+  for (const [topic, level, count] of [["Operador de dirección en C", "beginner", 1],
+    ["Probabilidad y estadística", "intermediate", 6]] as const) {
+    const { courseId } = await mockApi.createCourse(topic, level);
+    const pending = await mockApi.getCourse(courseId);
+    assert.equal(pending.lessonCount, null);
+    assert.equal(pending.units.length, 0);
+    const saved = JSON.parse(storage.get(key)!);
+    assert.equal(saved[courseId].outline.units.length, count);
+    saved[courseId].createdAt -= 120000;
+    storage.set(key, JSON.stringify(saved));
+    const ready = await mockApi.getCourse(courseId);
+    assert.equal(ready.lessonCount, count);
+    assert.equal(ready.units.length, count);
+    assert.equal(ready.level, level);
+    assert.deepEqual(ready.units.map(u => u.objective), saved[courseId].outline.units.map((u: { objective: string }) => u.objective));
+    const unitId = ready.units[0].id;
+    const question = (await mockApi.getUnit(unitId)).questions[0];
+    const result = await mockApi.submitQuizAttempt(unitId, { answers: [{ questionId: question.id, optionId: question.options[1].id }] });
+    assert.equal(result.reinforcements.length, 1);
+    const reloaded = await mockApi.getUnit(unitId);
+    assert.deepEqual(reloaded.latestResult, { score: result.score, results: result.results });
+    assert.equal(reloaded.reinforcements[0].id, result.reinforcements[0].id);
+    assert.equal((await mockApi.getCourse(courseId)).units.length, count);
+  }
+});
+
+test("el modo demo cambia los objetivos al elegir otro nivel", async () => {
+  const goals: string[] = [];
+  for (const level of ["beginner", "intermediate", "advanced"] as const) {
+    const { courseId } = await mockApi.createCourse("Probabilidad y estadística", level);
+    const saved = JSON.parse(storage.get(key)!);
+    goals.push(saved[courseId].outline.units[0].objective);
+  }
+  assert.equal(new Set(goals).size, 3);
 });

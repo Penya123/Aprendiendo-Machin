@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Reinforcement, Review } from "@deskathon/contracts";
-import { planFixture } from "@deskathon/contracts/fixtures";
+import { demoPlan } from "@deskathon/contracts/fixtures";
 import {
   generarRefuerzo,
   investigarLeccion,
@@ -67,16 +67,7 @@ export function createMockAgents({ delayMs = 1200 } = {}): Agents {
     },
     async planear({ topic, level = "beginner" }) {
       await sleep(delayMs);
-      if (/puntero/i.test(topic) && level === "beginner") return planFixture;
-      const lessonCount = /operador|\?$/.test(topic.toLowerCase()) ? 1 : /estad[ií]stica|materia/i.test(topic) ? 6 : 3;
-      return {
-        title: `Introducción a ${topic}`,
-        summary: `Minicurso simulado sobre ${topic}.`,
-        units: Array.from({ length: lessonCount }, (_, index) => ({
-          title: `Parte ${index + 1} de ${topic}`,
-          objective: `Explicar la parte ${index + 1} de ${topic}`,
-        })),
-      };
+      return demoPlan(topic, level);
     },
 
     async investigar({ topic, title }) {

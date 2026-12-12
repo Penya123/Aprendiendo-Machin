@@ -10,6 +10,8 @@
 
 import { ApiError } from "./api-error";
 import { createCourseRequestSchema } from "@deskathon/contracts";
+import type { Plan } from "@deskathon/contracts";
+import { demoPlan } from "@deskathon/contracts/fixtures";
 import type {
   CourseResponse,
   CourseLevel,
@@ -47,6 +49,9 @@ interface MockCourse {
   topic: string;
   /** Ausente en cursos guardados antes de incorporar el selector. */
   level?: CourseLevel;
+  /** Solo los cursos nuevos guardan un índice; los anteriores usan el fixture legado. */
+  outline?: Plan;
+  fixtureKey?: "pointers-v1" | "generic-v1";
   createdAt: number;
   /** Última respuesta a cada pregunta, por unidad (equivale a latestResult). */
   answers: Record<string, Record<string, QuestionResult>>;
@@ -70,12 +75,18 @@ function save(state: MockState) {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function fixtureFor(topic: string, level: CourseLevel = "beginner"): FixtureCourse {
+function legacyFixture(topic: string, level: CourseLevel = "beginner"): FixtureCourse {
   const normalized = topic
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
   return normalized.includes("puntero") && level === "beginner" ? punterosEnC : genericCourse(topic, level);
+}
+
+function fixtureFor(course: MockCourse): FixtureCourse {
+  if (!course.outline) return legacyFixture(course.topic, course.level);
+  if (course.fixtureKey === "pointers-v1") return punterosEnC;
+  return genericCourse(course.topic, course.level, course.outline);
 }
 
 function findCourse(courseId: string): MockCourse {
@@ -106,14 +117,14 @@ function unitStatusAt(position: number, elapsed: number): UnitStatus {
 }
 
 function buildEvents(course: MockCourse, fixture: FixtureCourse, elapsed: number): WorkflowEvent[] {
-  const lessonCount = fixture.units.length;
   type TimedEvent = Omit<WorkflowEvent, "id" | "createdAt"> & { at: number };
   const timeline: TimedEvent[] = [];
   const push = (at: number, event: Omit<TimedEvent, "at" | "unitId"> & { unitId?: string }) =>
     timeline.push({ unitId: null, ...event, at });
 
   push(0, { agent: "system", step: "plan", message: `Curso en cola: «${course.topic}»` });
-  push(0.4, { agent: "designer", step: "plan", message: `Planeando un índice de ${lessonCount} lecciones` });
+  push(0.2, { agent: "researcher", step: "research", message: "Buscando temarios, conceptos y prerrequisitos" });
+  push(0.6, { agent: "designer", step: "plan", message: "Planeando el índice según el tema y el nivel" });
   push(PLAN_SECONDS, { agent: "system", step: "save", message: "Índice guardado" });
 
   fixture.units.forEach((unit, index) => {
@@ -212,7 +223,14 @@ export const mockApi = {
     }
     const state = load();
     const id = crypto.randomUUID();
-    state[id] = { id, ...parsed.data, createdAt: Date.now(), answers: {}, reinforcements: [] };
+    const fixture = legacyFixture(parsed.data.topic, parsed.data.level);
+    const pointers = fixture === punterosEnC;
+    const outline = pointers ? {
+      title: fixture.title, summary: fixture.summary,
+      units: fixture.units.map(({ title, objective }) => ({ title, objective })),
+    } : demoPlan(parsed.data.topic, parsed.data.level);
+    state[id] = { id, ...parsed.data, outline, fixtureKey: pointers ? "pointers-v1" : "generic-v1",
+      createdAt: Date.now(), answers: {}, reinforcements: [] };
     save(state);
     return { courseId: id };
   },
@@ -220,7 +238,7 @@ export const mockApi = {
   async getCourse(courseId: string): Promise<CourseResponse> {
     await sleep(LATENCY_MS);
     const course = findCourse(courseId);
-    const fixture = fixtureFor(course.topic, course.level);
+    const fixture = fixtureFor(course);
     const elapsed = elapsedSeconds(course.createdAt);
     const planned = elapsed >= PLAN_SECONDS;
     const units = planned
@@ -241,7 +259,7 @@ export const mockApi = {
       title: planned ? fixture.title : null,
       summary: planned ? fixture.summary : null,
       level: course.level ?? "beginner",
-      lessonCount: fixture.units.length,
+      lessonCount: planned ? fixture.units.length : null,
       status,
       error: null,
       units,
@@ -254,7 +272,7 @@ export const mockApi = {
     await sleep(LATENCY_MS);
     const { courseId, position } = parseUnitId(unitId);
     const course = findCourse(courseId);
-    const fixture = fixtureFor(course.topic, course.level);
+    const fixture = fixtureFor(course);
     const unit = fixture.units[position - 1];
     const elapsed = elapsedSeconds(course.createdAt);
     if (!unit || elapsed < PLAN_SECONDS) throw new ApiError("Esa lección todavía no existe.", 404);
@@ -308,7 +326,7 @@ export const mockApi = {
     const state = load();
     const course = state[courseId];
     if (!course) throw new ApiError("No encontramos ese curso en esta sesión.", 404);
-    const fixture = fixtureFor(course.topic, course.level);
+    const fixture = fixtureFor(course);
     const unit = fixture.units[position - 1];
     if (!unit) throw new ApiError("No encontramos esa lección.", 404);
     if (body.answers.length === 0) throw new ApiError("Responde al menos una pregunta.", 400);

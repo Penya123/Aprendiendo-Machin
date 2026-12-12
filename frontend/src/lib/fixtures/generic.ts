@@ -1,12 +1,13 @@
 import type { FixtureCourse, FixtureUnit } from "./types";
 import type { CourseLevel } from "../contracts";
+import type { Plan } from "@deskathon/contracts";
 import { LEVEL_LABEL } from "../status";
 
 /**
  * Plantilla para cualquier tema en modo demo. Solo sirve para revisar la interfaz:
  * el contenido real lo generan los agentes del backend.
  */
-export function genericCourse(topic: string, level: CourseLevel = "beginner"): FixtureCourse {
+export function genericCourse(topic: string, level: CourseLevel = "beginner", outline?: Plan): FixtureCourse {
   const unit = (position: number, title: string, objective: string): FixtureUnit => ({
     title,
     objective,
@@ -61,9 +62,9 @@ Esta lección presenta **${title.toLowerCase()}** dentro del tema «${topic}». 
   });
 
   return {
-    title: `Introducción a ${topic}`,
+    title: outline?.title ?? `Introducción a ${topic}`,
     summary: `Curso de ejemplo sobre ${topic}. Nivel: ${LEVEL_LABEL[level]}. (Modo demo.)`,
-    units: level === "beginner" ? [
+    units: outline ? outline.units.map(({ title, objective }, index) => unit(index + 1, title, objective)) : level === "beginner" ? [
       unit(1, "Conceptos fundamentales", `Identificar los conceptos fundamentales de ${topic}.`),
       unit(2, "Aplicación práctica", `Aplicar ${topic} en un caso sencillo.`),
       unit(3, "Errores frecuentes", `Reconocer y corregir errores frecuentes en ${topic}.`),

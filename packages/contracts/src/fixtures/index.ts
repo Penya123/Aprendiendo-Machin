@@ -17,6 +17,7 @@ import courseGeneratingJson from "./course-generating.json";
 import planJson from "./plan.json";
 import reinforcementReadyJson from "./reinforcement-ready.json";
 import unitReadyJson from "./unit-ready.json";
+export { demoPlan } from "./adaptive-plan";
 
 /** Salida del Diseñador al planear. */
 export const planFixture = planSchema.parse(planJson);

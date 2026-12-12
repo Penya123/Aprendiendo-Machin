@@ -17,6 +17,7 @@ import {
   attemptRequestFixture,
   courseReadyFixture,
   courseQueuedFixture,
+  demoPlan,
   reinforcementReadyFixture,
   unitReadyFixture,
   unitReinforcedFixture,
@@ -101,5 +102,14 @@ test("los esquemas de los agentes se convierten a JSON Schema sin campos opciona
   };
   for (const schema of [planSchema, lessonSchema, reviewSchema, reinforcementSchema]) {
     check(z.toJSONSchema(schema));
+  }
+});
+
+test("los planes simulados reflejan el alcance y el nivel sin imponer cantidad al agente real", () => {
+  assert.equal(demoPlan("Operador de dirección en C").units.length, 1);
+  assert.equal(demoPlan("Probabilidad y estadística", "intermediate").units.length, 6);
+  for (const level of ["beginner", "intermediate", "advanced"] as const) {
+    const plan = planSchema.parse(demoPlan("Probabilidad y estadística", level));
+    assert.equal(new Set(plan.units.map(unit => unit.objective)).size, plan.units.length);
   }
 });
