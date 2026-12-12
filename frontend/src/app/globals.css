@@ -503,6 +503,16 @@ blockquote {
   }
 }
 
+/* Símbolo de la barra de arriba (Logo): al señalarlo, el separador se asoma del libro. */
+@media (prefers-reduced-motion: no-preference) {
+  .logo-separador {
+    transition: translate 0.2s ease-out;
+  }
+  .logo:hover .logo-separador {
+    translate: 0 2.5px;
+  }
+}
+
 /* Barra de carga al pie de la ventana mientras se prepara un curso (GenerationProgress). */
 .barra-carga {
   position: fixed;
